@@ -75,7 +75,9 @@ function loadWarDataFromRobWarehouse_(factionId, startUnixMs, endUnixMs) {
 
   const rows = [ROB_ATTACK_WAREHOUSE_HEADERS.slice()];
   const seen = new Set();
-  let cursorStarted = new Date(startSec * 1000).toISOString();
+  // The initial cursor must be absent: the server filters on ended_at,
+  // not started_at, and rejects a supplied cursor with attack_id=0.
+  let cursorStarted = null;
   let cursorId = 0;
   const seenCursors = new Set();
   let pages = 0;
@@ -87,14 +89,17 @@ function loadWarDataFromRobWarehouse_(factionId, startUnixMs, endUnixMs) {
     }
     seenCursors.add(cursorKey);
     pages++;
-    const query = [
+    const params = [
       "faction_id=" + encodeURIComponent(faction),
       "from=" + encodeURIComponent(String(startSec)),
       "to=" + encodeURIComponent(String(endSec)),
-      "limit=5000",
-      "cursor_started=" + encodeURIComponent(String(cursorStarted)),
-      "cursor_id=" + encodeURIComponent(String(cursorId))
-    ].join("&");
+      "limit=5000"
+    ];
+    if (cursorStarted !== null) {
+      params.push("cursor_started=" + encodeURIComponent(cursorStarted),
+                  "cursor_id=" + encodeURIComponent(String(cursorId)));
+    }
+    const query = params.join("&");
     const body = archiveApiRequest_(
       "/api/rob-attack-warehouse?faction=" + encodeURIComponent(archiveCfg.factionKey) + "&" + query
     );
@@ -116,7 +121,7 @@ function loadWarDataFromRobWarehouse_(factionId, startUnixMs, endUnixMs) {
     if (!body.next_cursor) return rows;
     const nextStarted = String(body.next_cursor.started || "").trim();
     const nextId = Number(body.next_cursor.attack_id);
-    if (!nextStarted || !Number.isFinite(Date.parse(nextStarted)) || !Number.isFinite(nextId)) {
+    if (!nextStarted || !Number.isFinite(Date.parse(nextStarted)) || !Number.isSafeInteger(nextId) || nextId <= 0) {
       throw new Error("ROB attack warehouse returned an invalid pagination cursor.");
     }
     const nextKey = nextStarted + "|" + String(nextId);

@@ -126,6 +126,8 @@ function makeContext(props, responses, factionKey = "ironsides") {
   assert.strictEqual(rows[2][16], 1);
   assert.strictEqual(calls.length, 2);
   assert.ok(calls[0].startsWith("/api/rob-attack-warehouse?faction=ironsides&"));
+  assert.ok(!calls[0].includes("cursor_started="));
+  assert.ok(!calls[0].includes("cursor_id="));
   assert.ok(calls[1].includes("cursor_started=2026-11-01T12%3A00%3A00.123456%2B00%3A00"));
   assert.ok(calls[1].includes("cursor_id=101"));
 })();
@@ -175,7 +177,7 @@ function makeContext(props, responses, factionKey = "ironsides") {
   );
   assert.throws(
     () => context.loadWarDataFromRobWarehouse_(40664, 1000000, 2000000),
-    /cursor did not advance/
+    /invalid pagination cursor/
   );
 })();
 
@@ -194,6 +196,22 @@ function makeContext(props, responses, factionKey = "ironsides") {
   assert.ok(dashboard.includes("const importSucceeded = importWarData(true);"));
   assert.ok(dashboard.includes("if (importSucceeded === false)"));
   assert.ok(dashboard.includes("Existing RD data was not used."));
+})();
+
+(function testAttackCrossingStartBoundaryIsPreserved() {
+  const start = Date.parse("2026-11-01T12:00:00Z");
+  const end = start + 60000;
+  const hit = {attack_id:222,started_at:"2026-11-01T11:59:59Z",ended_at:"2026-11-01T12:00:01Z",
+    attacker_id:1,attacker_faction_id:40664,defender_id:2,defender_faction_id:999,
+    result:"Attacked",respect_gain:2,fair_fight:1,war_bonus:1,retaliation:1,
+    group_attack:1,overseas:1,chain_bonus:1,warlord_bonus:1,respect_loss:0,
+    modifiers_complete:true,chain_value:null};
+  const {context,calls} = makeContext({ROB_ATTACK_WAREHOUSE_ENABLED:"true"},
+    [{ok:true,source:"rob_shared_attack_warehouse",attacks:[hit],next_cursor:null}]);
+  const rows=context.loadWarDataFromRobWarehouse_(40664,start,end);
+  assert.strictEqual(rows[1][0],222);
+  assert.ok(!calls[0].includes("cursor_started="));
+  assert.strictEqual(rows[1][2].getTime(),start+1000);
 })();
 
 console.log("ROB attack warehouse importer contract tests passed.");
