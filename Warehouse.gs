@@ -78,7 +78,7 @@ function rawValidatedPage_(json, cursor) {
   let previous = cursor == null ? Infinity : cursor + 1;
   const fields = ["fair_fight","war","retaliation","group","overseas","chain","warlord"];
   for (const row of rows) {
-    const id = row && rawPositiveId_(row.id);
+    const id = row && typeof row === "object" ? rawPositiveId_(row.id) : null;
     if (id === null || id >= previous ||
         !Number.isInteger(row.started) || !Number.isInteger(row.ended) ||
         row.started <= 0 || row.ended < row.started ||

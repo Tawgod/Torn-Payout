@@ -64,6 +64,7 @@ function auditRecentAttacks_(scheduled, day, now) {
     while(attempts<RAW_DATA_AUDIT_MAX_PAGES && Date.now()-began<220000) {
       if(scheduled && rawAuditLocalDay_(new Date())!==day) break;
       if(attempts) Utilities.sleep(RAW_DATA_AUDIT_DELAY_MS);
+      if(scheduled && rawAuditLocalDay_(new Date())!==day) break;
       attempts++;
       const page=rawValidatedPage_(fetchRawDataAttacksPage_(state.cursor),state.cursor);
       if(!page.rows.length) {
@@ -102,7 +103,11 @@ function auditRecentAttacks_(scheduled, day, now) {
     // A read of the actual sheet is necessary after a crash. Audit inserts can
     // include new head records, so checkpoint the actual known maximum.
     const max=rawMaxId_(known);
-    if(max!==null) props.setProperty("RAW_DATA_TRACKER_HEAD",String(max));
+    if(max!==null) {
+      if(state.status!=="traversed" || state.anchor===null ||
+          (priorHead!==null && state.anchor>priorHead)) rawGap_(props,priorHead,max);
+      props.setProperty("RAW_DATA_TRACKER_HEAD",String(max));
+    }
     props.setProperty("RAW_DATA_AUDIT_STATE",JSON.stringify(state));
     const result={status:state.status,seen:state.seen,added:state.added,
                   attempts,lower:state.anchor,upper:state.head};
