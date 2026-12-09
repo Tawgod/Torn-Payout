@@ -1,0 +1,33 @@
+"use strict";
+const {createRealWarWorkspace}=require("../railway-api/realWarWorkspace");
+async function runTests(create) {
+  const scope={environmentId:"test",familyId:"family-x",guildId:"1",factionId:"2",registryRevision:"r1"};
+  const report={scope,kind:"current",id:"war-1",revision:"rev-1",opponent:"Example",observedAt:"2026-12-09T00:00:00Z",completeness:"complete",freshness:"fresh",pool:1000,totalHits:10,weights:{warHits:1,chainHits:1},members:[{id:"10",name:"A",metrics:{warHits:4,chainHits:1},estimatedPayout:500,finalPayout:500,bountyRefund:0,adjustment:0,privateField:"secret"},{id:"11",name:"B",metrics:{warHits:1,chainHits:4},estimatedPayout:500,finalPayout:550,bountyRefund:50,adjustment:0}],expenses:[{category:"Xanax",amount:100,secret:"hidden"}],attacks:[{id:"100",result:"Attacked",respect:1,chainBonus:1,secret:"hidden"}]};
+  const historical={...report,kind:"historical",published:true,endedAt:"2026-12-08T00:00:00Z"};
+  const grants=["reports.view","reports.view_transparency"];
+  const member={actualTornId:"10",grants};
+  const leader={actualTornId:"10",grants:[...grants,"reports.view_extended","reports.view_raw","reports.simulate"]};
+  const editor={...leader,grants:[...leader.grants,"reports.edit","banking.own.read"]};
+  const make=(overrides={})=>create({authorize:async(c,s,cap)=>s.factionId==="2"&&c.grants.includes(cap),loadReport:async()=>report,loadHistory:async()=>[historical,{...historical,published:false}],loadOwnBalance:async(s,ownerId)=>({scope:s,ownerId,amount:900,observedAt:"2026-12-08T00:00:00Z",freshness:"fresh"}),...overrides});
+  const w=make(), results=[];
+  const check=async(name,f)=>{try{if(!await f())throw Error("assertion failed");results.push({name,passed:true})}catch(e){results.push({name,passed:false,error:e.message})}};
+  const denies=async(f)=>{try{await f();return false}catch{return true}};
+  await check("member sees everyone but no private data",async()=>{const v=await w.view(member,scope);return v.members.length===2&&!JSON.stringify(v).includes("secret")&&!JSON.stringify(v).includes("bountyRefund")&&!v.visible.includes("raw-data")});
+  await check("member cannot access expenses",()=>denies(()=>w.view(member,scope,{tab:"expenses"})));
+  await check("leader sees expenses with allowlist",async()=>{const v=await w.view(leader,scope,{tab:"expenses"});return v.expenses[0].amount===100&&!JSON.stringify(v).includes("secret")});
+  await check("leader cannot edit criteria",()=>denies(()=>w.view(leader,scope,{tab:"criteria"})));
+  await check("editor criteria remains read-only",async()=>!(await w.view(editor,scope,{tab:"criteria"})).editingEnabled);
+  await check("simulation delta without mutation",async()=>{const before=JSON.stringify(report),v=await w.view(leader,scope,{tab:"simulation",weights:{warHits:2}});return v.simulation.rows[0].estimate===600&&v.simulation.rows[0].delta===100&&before===JSON.stringify(report)});
+  await check("unknown weight rejected",()=>denies(()=>w.view(leader,scope,{tab:"simulation",weights:{unknown:1}})));
+  await check("partial report cannot simulate",()=>denies(()=>make({loadReport:async()=>({...report,completeness:"partial"})}).view(leader,scope,{tab:"simulation"})));
+  await check("comparison group and faction mean",async()=>{const v=await w.view(leader,scope,{tab:"participation",memberIds:["10"],metric:"warHits"});return v.comparison.mean===2.5&&v.comparison.rows[0].difference===1.5});
+  await check("foreign member comparison denied",()=>denies(()=>w.view(leader,scope,{tab:"participation",memberIds:["12"]})));
+  await check("history only published and own payout",async()=>{const v=await w.view(member,scope,{tab:"history"});return v.history.length===1&&v.history[0].ownPayout===500&&!JSON.stringify(v).includes("550")});
+  await check("cross-faction report mismatch denied",()=>denies(()=>make({loadReport:async()=>({...report,scope:{...scope,factionId:"3"}})}).view(member,scope)));
+  await check("raw data projection bounded and sanitized",async()=>{const v=await w.view(leader,scope,{tab:"raw-data"});return v.attacks.length===1&&!JSON.stringify(v).includes("secret")});
+  await check("member own balance permission and owner binding",async()=>{const v=await w.homeCards(editor,scope),bad=await make({loadOwnBalance:async()=>({scope,ownerId:"11",amount:999})}).homeCards(editor,scope);return v.bankBalance.amount===900&&bad.bankBalance===null});
+  await check("no unauthorized balance lookup",async()=>{let calls=0;const v=await make({loadOwnBalance:async()=>{calls++;return null}}).homeCards(member,scope);return calls===0&&v.recentPayout.ownPayout===500});
+  await check("no adapters, no access",()=>denies(()=>create({})));
+  return results;
+}
+runTests(createRealWarWorkspace).then(r=>{console.log(r);if(r.some(x=>!x.passed))process.exitCode=1;});
