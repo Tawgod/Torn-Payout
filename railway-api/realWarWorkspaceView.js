@@ -1,0 +1,22 @@
+"use strict";
+// Safe HTML fragment for server-authorized projection; not mounted as a route.
+function renderRealWarWorkspace(model) {
+  const esc=v=>String(v??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const money=v=>typeof v==="number"&&Number.isFinite(v)?"$"+v.toLocaleString("en-US",{maximumFractionDigits:2}):"Unavailable";
+  const labels={"dashboard":"Dashboard","payouts":"Payouts","final-payouts":"Final payouts","expenses":"Expenses","raw-data":"Raw data","participation":"Participation","simulation":"Weight simulator","criteria":"Payout criteria","history":"History"};
+  const table=(headers,rows)=>`<div class="rw-scroll"><table><thead><tr>${headers.map(h=>`<th scope="col">${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.map(row=>`<tr>${row.map(c=>`<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+  const heading=`<header><h2>Real War · Payouts</h2><p>Development preview — no changes to the live sheet</p></header>`;
+  const tabs=`<nav aria-label="Payout tabs">${(model.visible||[]).filter(k=>Object.hasOwn(labels,k)).map(k=>`<a${k===model.tab?' aria-current="page"':''} href="?tab=${encodeURIComponent(k)}">${labels[k]}</a>`).join("")}</nav>`;
+  const status=model.report?`<p class="rw-status">${esc(model.report.opponent)} · ${esc(model.report.status)} · ${esc(model.report.completeness)} / ${esc(model.report.freshness)} · As of ${esc(model.report.observedAt)} · Revision ${esc(model.report.revision)}</p>`:"";
+  let body="";
+  if(model.tab==="dashboard"||model.tab==="payouts")body=`<h3>Current payout summary</h3><p>War payout pool: ${esc(money(model.summary?.payoutPool))} · Hits: ${esc(model.summary?.totalHits)}</p>${table(["Member","War hits","Chain hits","Estimated payout"],(model.members||[]).map(m=>[m.name,m.warHits,m.chainHits,money(m.estimatedPayout)]))}`;
+  else if(model.tab==="final-payouts")body=table(["Member","War payout","Bounty refund","Adjustment","Final payout","Verification"],(model.members||[]).map(m=>[m.name,money(m.warPayout),money(m.bountyRefund),money(m.adjustment),money(m.finalPayout),m.paymentStatus]));
+  else if(model.tab==="expenses")body=table(["Expense","Amount"],(model.expenses||[]).map(e=>[e.category,money(e.amount)]));
+  else if(model.tab==="raw-data")body=table(["Attack","Start (UTC)","End (UTC)","Attacker","Defender","Result","Respect","Chain bonus"],(model.attacks||[]).map(a=>[a.id,a.startedAt,a.endedAt,a.attacker,a.defender,a.result,a.respect,a.chainBonus]));
+  else if(model.tab==="history")body=table(["Opponent","End (UTC)","My payout","Verification"],(model.history||[]).map(h=>[h.opponent,h.endedAt,money(h.ownPayout),h.ownPaymentStatus]));
+  else if(model.tab==="participation")body=`<h3>Participation comparison</h3><p>${esc(model.comparison?.metric)} · ${esc(model.comparison?.reference)} · Mean ${esc(model.comparison?.mean)}</p>${table(["Member","Value","Difference from mean"],(model.comparison?.rows||[]).map(m=>[m.name,m.value,m.difference]))}`;
+  else if(model.tab==="simulation")body=`<h3>Hypothetical payout weights</h3><p>${esc(model.simulation?.label)}</p>${table(["Criterion","Weight"],Object.entries(model.simulation?.weights||{}))}${table(["Member","Baseline","Scenario","Change"],(model.simulation?.rows||[]).map(m=>[m.name,money(m.baseline),money(m.estimate),money(m.delta)]))}<p>Change weights through the isolated preview adapter; no submit-to-sheet action is enabled.</p>`;
+  else if(model.tab==="criteria")body=`<h3>Authorized criteria view</h3><p>Editing disabled until the secured write adapter is accepted.</p>${table(["Criterion","Weight"],Object.entries(model.criteria||{}))}`;
+  return `<section class="rw-workspace">${heading}${tabs}${status}${body||"<p>No report available.</p>"}</section>`;
+}
+module.exports={renderRealWarWorkspace};
