@@ -1,7 +1,7 @@
 "use strict";
 const {auditCompletedPayout}=require("../railway-api/completedPayoutAudit");
 function runAuditFixtures(audit){
-  const scope={factionId:"2",environmentId:"test"}, report={...scope,id:"war",revision:"r1",state:"finalized",paymentWindow:{start:"2026-12-01T00:00:00Z",end:"2026-12-02T00:00:00Z"},members:[{memberId:"10",name:"A",obligationId:"o1",expectedAmount:100,markedPaid:true},{memberId:"11",name:"B",obligationId:"o2",expectedAmount:50,markedPaid:false},{memberId:"12",name:"C",obligationId:"o3",expectedAmount:0}]};
+  const scope={factionId:"2",environmentId:"test"}, report={...scope,id:"war",revision:"r1",state:"finalized",paymentWindow:{start:"2026-12-01T00:00:00Z",end:"2026-12-02T00:00:00Z"},members:[{memberId:"10",name:"A",obligationId:"o1",expectedAmount:100,markedPaid:true},{memberId:"11",name:"B",obligationId:"o2",expectedAmount:50,markedPaid:false},{memberId:"12",name:"C",obligationId:null,expectedAmount:0}]};
   const t=(eventId,recipientId,amount)=>({...scope,eventId,recipientId,amount,payerId:"99",direction:"faction_to_member",source:"official_giveFunds",sourceRevision:"s1",occurredAt:report.paymentWindow.start});
   const a=(eventId,memberId,amount,obligationId)=>({...scope,allocationId:"a"+eventId,eventId,memberId,amount,obligationId,reportId:"war",reportRevision:"r1",status:"confirmed"});
   const e={...scope,revision:"e1",completeness:"complete",availability:"available",coverage:{...report.paymentWindow,gaps:[]},transactions:[t("1","10",100),t("2","11",50)]};
@@ -31,6 +31,7 @@ function runAuditFixtures(audit){
   check("fractional expected denied",()=>denies(()=>run(e,l,{...report,members:[{...report.members[0],expectedAmount:100.5}]})));
   check("duplicate expected recipient denied",()=>denies(()=>run(e,l,{...report,members:[report.members[0],report.members[0]]})));
   check("foreign evidence scope denied",()=>denies(()=>run({...e,factionId:"3"})));
+  check("zero payout may not create a payable obligation",()=>denies(()=>run(e,l,{...report,members:[...report.members.slice(0,2),{...report.members[2],obligationId:"zero"}]})));
   check("zero payout with transfer needs review",()=>!run({...e,transactions:[...e.transactions,t("8","12",1)]}).complete);
   check("no source mutation",()=>{const before=JSON.stringify({report,e,l});run();return before===JSON.stringify({report,e,l})});
   return checks;
