@@ -1,0 +1,37 @@
+"use strict";
+const {auditCompletedPayout}=require("../railway-api/completedPayoutAudit");
+function runAuditFixtures(audit){
+  const scope={factionId:"2",environmentId:"test"}, report={...scope,id:"war",revision:"r1",state:"finalized",paymentWindow:{start:"2026-12-01T00:00:00Z",end:"2026-12-02T00:00:00Z"},members:[{memberId:"10",name:"A",obligationId:"o1",expectedAmount:100,markedPaid:true},{memberId:"11",name:"B",obligationId:"o2",expectedAmount:50,markedPaid:false},{memberId:"12",name:"C",obligationId:"o3",expectedAmount:0}]};
+  const t=(eventId,recipientId,amount)=>({...scope,eventId,recipientId,amount,payerId:"99",direction:"faction_to_member",source:"official_giveFunds",sourceRevision:"s1",occurredAt:report.paymentWindow.start});
+  const a=(eventId,memberId,amount,obligationId)=>({...scope,allocationId:"a"+eventId,eventId,memberId,amount,obligationId,reportId:"war",reportRevision:"r1",status:"confirmed"});
+  const e={...scope,revision:"e1",completeness:"complete",availability:"available",coverage:{...report.paymentWindow,gaps:[]},transactions:[t("1","10",100),t("2","11",50)]};
+  const l={...scope,revision:"l1",completeness:"complete",records:[a("1","10",100,"o1"),a("2","11",50,"o2")]};
+  const run=(ee=e,ll=l,rr=report)=>audit({report:rr,evidence:ee,allocations:ll});
+  const checks=[],check=(name,fn)=>{try{if(!fn())throw Error("assertion");checks.push({name,passed:true})}catch(e){checks.push({name,passed:false,error:e.message})}},denies=fn=>{try{fn();return false}catch{return true}};
+  check("exact including zero payout and checkbox disagreement",()=>{const x=run();return x.complete&&x.rows[1].checkboxDisagrees&&x.rows[2].status==="no_payment_due"&&x.totals.verified===150});
+  check("partial payments sum",()=>{const x=run({...e,transactions:[t("1","10",40),t("3","10",60),t("2","11",50)]},{...l,records:[a("1","10",40,"o1"),a("3","10",60,"o1"),l.records[1]]});return x.complete});
+  check("missing marked paid",()=>run({...e,transactions:[e.transactions[1]]},{...l,records:[l.records[1]]}).rows[0].status==="unpaid");
+  check("underpayment",()=>run({...e,transactions:[t("1","10",80),e.transactions[1]]},{...l,records:[a("1","10",80,"o1"),l.records[1]]}).rows[0].status==="underpaid");
+  check("overpayment",()=>run({...e,transactions:[t("1","10",120),e.transactions[1]]},{...l,records:[a("1","10",120,"o1"),l.records[1]]}).rows[0].status==="overpaid");
+  check("exact but unallocated not paid",()=>{const x=run(e,{...l,records:[l.records[1]]});return !x.complete&&x.rows[0].verifiedAmount===0&&x.rows[0].status==="needs_review"});
+  check("unrelated other member transfer excluded",()=>run({...e,transactions:[...e.transactions,t("9","44",100)]}).otherTransfers.length===1);
+  check("identical duplicate event dedup",()=>run({...e,transactions:[...e.transactions,e.transactions[0]]}).complete);
+  check("conflicting duplicate event blocks",()=>!run({...e,transactions:[...e.transactions,t("1","10",101)]}).complete);
+  check("duplicate allocation blocks",()=>!run(e,{...l,records:[...l.records,l.records[0]]}).complete);
+  check("cross-module reuse blocks",()=>!run(e,{...l,records:[...l.records,{...l.records[0],allocationId:"other",reportId:"other"}]}).complete);
+  check("wrong recipient rejected",()=>!run({...e,transactions:[t("1","11",100),e.transactions[1]]}).complete);
+  check("wrong faction rejected",()=>!run({...e,transactions:[{...e.transactions[0],factionId:"3"},e.transactions[1]]}).complete);
+  check("partial evidence never certifies",()=>!run({...e,completeness:"partial"}).complete);
+  check("gap blocks",()=>!run({...e,coverage:{...e.coverage,gaps:["gap"]}}).complete);
+  check("allocation coverage unknown blocks",()=>!run(e,{...l,completeness:"unknown"}).complete);
+  check("prior revision cannot credit",()=>!run(e,{...l,records:[{...l.records[0],reportRevision:"old"},l.records[1]]}).complete);
+  check("out of window cannot credit",()=>!run({...e,transactions:[{...e.transactions[0],occurredAt:"2026-11-30T23:59:59Z"},e.transactions[1]]}).complete);
+  check("unfinalized report denied",()=>denies(()=>run(e,l,{...report,state:"draft"})));
+  check("fractional expected denied",()=>denies(()=>run(e,l,{...report,members:[{...report.members[0],expectedAmount:100.5}]})));
+  check("duplicate expected recipient denied",()=>denies(()=>run(e,l,{...report,members:[report.members[0],report.members[0]]})));
+  check("foreign evidence scope denied",()=>denies(()=>run({...e,factionId:"3"})));
+  check("zero payout with transfer needs review",()=>!run({...e,transactions:[...e.transactions,t("8","12",1)]}).complete);
+  check("no source mutation",()=>{const before=JSON.stringify({report,e,l});run();return before===JSON.stringify({report,e,l})});
+  return checks;
+}
+const checks=runAuditFixtures(auditCompletedPayout);console.log(checks);if(checks.some(x=>!x.passed))process.exitCode=1;
