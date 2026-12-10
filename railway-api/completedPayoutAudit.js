@@ -14,7 +14,7 @@ function auditCompletedPayout(input) {
   const coverageComplete=evidence.completeness==="complete"&&evidence.availability==="available"&&utc(evidence.coverage?.start)&&utc(evidence.coverage?.end)&&Date.parse(evidence.coverage.start)<=start&&Date.parse(evidence.coverage.end)>=end&&Array.isArray(evidence.coverage.gaps)&&evidence.coverage.gaps.length===0;
   const members=new Map();
   for(const m of report.members){
-    if(!id(m.memberId)||members.has(m.memberId)||!amt(m.expectedAmount)||!str(m.obligationId)||[...members.values()].some(x=>x.obligationId===m.obligationId))throw Error("Invalid or duplicate finalized obligation");
+    if(!id(m.memberId)||members.has(m.memberId)||!amt(m.expectedAmount)||(m.expectedAmount>0?(!str(m.obligationId)||[...members.values()].some(x=>x.obligationId===m.obligationId)):m.obligationId!==null))throw Error("Invalid or duplicate finalized obligation");
     members.set(m.memberId,{memberId:m.memberId,name:typeof m.name==="string"?m.name:"",obligationId:m.obligationId,expectedAmount:m.expectedAmount,markedPaid:m.markedPaid===true,verifiedAmount:0,evidenceIds:[],candidateIds:[],issues:[]});
   }
   const issues=[], txs=new Map(), conflicted=new Set();
@@ -76,7 +76,7 @@ function auditCompletedPayout(input) {
   const rows=[...members.values()].map(m=>{
     const difference=m.verifiedAmount-m.expectedAmount;
     const status=m.issues.length?"needs_review":difference>0?"overpaid":m.candidateIds.length?"needs_review":!complete?"unverified":difference===0?(m.expectedAmount===0?"no_payment_due":"matched"):m.verifiedAmount===0?"unpaid":"underpaid";
-    return {...m,difference,status,checkboxDisagrees:m.markedPaid!==(status==="matched"||status==="no_payment_due")};
+    return {...m,difference,status,checkboxDisagrees:m.expectedAmount>0&&m.markedPaid!==(status==="matched")};
   });
   const totals=rows.reduce((s,m)=>({expected:sum(s.expected,m.expectedAmount),verified:sum(s.verified,m.verifiedAmount),outstanding:sum(s.outstanding,Math.max(0,-m.difference)),overpaid:sum(s.overpaid,Math.max(0,m.difference))}),{expected:0,verified:0,outstanding:0,overpaid:0});
   return {reportId:report.id,reportRevision:report.revision,evidenceRevision:evidence.revision,allocationRevision:allocations.revision,coverageComplete,complete:complete&&rows.every(r=>["matched","no_payment_due"].includes(r.status)),totals,rows,issues,otherTransfers,unallocatedCandidateCount:rows.reduce((s,r)=>s+r.candidateIds.length,0),note:"Confirmed allocation only; checkbox is not payment proof. No transfers or balance changes."};
