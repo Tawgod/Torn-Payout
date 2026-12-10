@@ -25,6 +25,7 @@ function runAuditFixtures(audit){
   check("gap blocks",()=>!run({...e,coverage:{...e.coverage,gaps:["gap"]}}).complete);
   check("allocation coverage unknown blocks",()=>!run(e,{...l,completeness:"unknown"}).complete);
   check("prior revision cannot credit",()=>!run(e,{...l,records:[{...l.records[0],reportRevision:"old"},l.records[1]]}).complete);
+  check("prior revision plus new full payment cannot certify",()=>{const x=run({...e,transactions:[...e.transactions,t("3","10",100)]},{...l,records:[...l.records,{...a("3","10",100,"o1"),reportRevision:"old"}]});return !x.complete&&x.rows[0].status==="needs_review"});
   check("out of window cannot credit",()=>!run({...e,transactions:[{...e.transactions[0],occurredAt:"2026-11-30T23:59:59Z"},e.transactions[1]]}).complete);
   check("unfinalized report denied",()=>denies(()=>run(e,l,{...report,state:"draft"})));
   check("fractional expected denied",()=>denies(()=>run(e,l,{...report,members:[{...report.members[0],expectedAmount:100.5}]})));
