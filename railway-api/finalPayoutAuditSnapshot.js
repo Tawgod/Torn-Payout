@@ -15,7 +15,7 @@ function prepareFinalPayoutAuditSnapshot({scope,reportRef,header,rows,approval,o
   const indexes=Object.fromEntries(required.map(h=>{if(header.filter(x=>x===h).length!==1)throw Error("Missing or ambiguous header: "+h);return [h,header.indexOf(h)]}));
   const obligations=new Map(),seenObligations=new Set();
   for(const o of obligationRefs){
-    if(!id(o.memberId)||!str(o.obligationId)||o.reportId!==reportRef.id||o.reportRevision!==reportRef.revision||o.factionId!==scope.factionId||o.environmentId!==scope.environmentId||obligations.has(o.memberId)||seenObligations.has(o.obligationId))throw Error("Invalid obligation reference");
+    if(!id(o.memberId)||!str(o.obligationId)||o.reportId!==reportRef.id||o.reportRevision!==reportRef.revision||o.factionId!==scope.factionId||o.environmentId!==scope.environmentId||!Number.isSafeInteger(o.expectedAmount)||o.expectedAmount<=0||obligations.has(o.memberId)||seenObligations.has(o.obligationId))throw Error("Invalid obligation reference");
     obligations.set(o.memberId,o);seenObligations.add(o.obligationId);
   }
   const members=[],seen=new Set();let expectedTotal=0,displayTotal=0,fractionalRows=0;
@@ -32,15 +32,15 @@ function prepareFinalPayoutAuditSnapshot({scope,reportRef,header,rows,approval,o
     // preserves the observed formula, not display rounding or a new rule.
     const expectedAmount=Math.floor(total);
     const o=obligations.get(memberId);
-    if(!o||o.expectedAmount!==expectedAmount)throw Error("Obligation amount mismatch");
+    if(expectedAmount>0?(!o||o.expectedAmount!==expectedAmount):Boolean(o))throw Error("Obligation amount mismatch");
     const markedPaid=value("Payment Status");
     if(markedPaid!==true&&markedPaid!==false)throw Error("Invalid payment checkbox");
     if(expectedAmount!==total)fractionalRows++;
     expectedTotal+=expectedAmount;displayTotal+=total;
     if(!Number.isSafeInteger(expectedTotal)||!finite(displayTotal))throw Error("Total overflow");
-    members.push({memberId,name:value("Name"),obligationId:o.obligationId,expectedAmount,markedPaid,calculation:{warPayout:war,bountyRefund:bounty,adjustment,unroundedTotal:total}});
+    members.push({memberId,name:value("Name"),obligationId:o?.obligationId??null,expectedAmount,markedPaid,calculation:{warPayout:war,bountyRefund:bounty,adjustment,unroundedTotal:total}});
   }
-  if(!members.length||members.length!==obligations.size)throw Error("Incomplete obligation/roster set");
+  if(!members.length||members.filter(m=>m.expectedAmount>0).length!==obligations.size)throw Error("Incomplete obligation/roster set");
   return {scope:{...scope},report:{environmentId:scope.environmentId,factionId:scope.factionId,id:reportRef.id,revision:reportRef.revision,state:"finalized",sourceRevision:reportRef.sourceRevision,calculationRuleVersion:reportRef.calculationRuleVersion,approvalRef:approval.id,paymentWindow:{...paymentWindow},members},summary:{expectedTotal,displayTotal,fractionalRows,roundingRule:"Existing positive payment link INT(total); fractional difference retained"}};
 }
 module.exports={prepareFinalPayoutAuditSnapshot};
