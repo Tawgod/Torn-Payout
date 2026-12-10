@@ -47,6 +47,11 @@ function auditCompletedPayout(input) {
   }
   for(const [eventId,group] of byEvent){
     const current=group.filter(a=>a.reportId===report.id&&a.reportRevision===report.revision);
+    const prior=group.filter(a=>a.reportId===report.id&&a.reportRevision!==report.revision);
+    if(prior.length){
+      issue("PRIOR_REPORT_REVISION_ALLOCATION",eventId);
+      for(const a of prior)members.get(a.memberId)?.issues.push("PRIOR_REPORT_REVISION_ALLOCATION");
+    }
     if(!current.length)continue;
     const t=txs.get(eventId);
     if(!t||conflicted.has(eventId)||badEvents.has(eventId)||group.length!==1||group[0].status!=="confirmed"||group[0].amount!==t.amount){
