@@ -726,6 +726,8 @@ function buildDashboard() {
     ["Total Respect Generated", ""]           
   ];
   dashSheet.getRange("B16:C19").setValues(chainLabels);
+  ensurePayoutRespectDashboard_(dashSheet);
+  syncPayoutRespectVisibility_(ss);
 
   // ==========================================
   // SETTINGS GROUP 1: REPORTS & TIME

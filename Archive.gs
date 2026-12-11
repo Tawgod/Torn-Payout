@@ -279,6 +279,7 @@ function archiveAndResetWar() {
     if (typeof buildDashboard === "function") { buildDashboard(); }
   }
 
+  resetPayoutRespectPresentation_(ss);
   ui.alert(`🧹 Reset Complete! Created archive sheet: ${warId} and cleared all checkboxes.`);
 }
 
@@ -384,5 +385,6 @@ function cleanSweep() {
     buildDashboard();
   }
 
+  resetPayoutRespectPresentation_(ss);
   ui.alert("✅ Clean Sweep Complete!\n\nYour sheet is now blank and ready for a new payout.");
 }

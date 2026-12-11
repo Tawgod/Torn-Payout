@@ -304,6 +304,7 @@ function archiveAndResetWarDatabase() {
   try {
     const result = archiveCurrentWarToDatabase_();
     resetAfterDatabaseArchive_();
+    resetPayoutRespectPresentation_(SpreadsheetApp.getActiveSpreadsheet());
     ui.alert("✅ Archived to Railway and reset successfully.\n\nMember rows saved: " + (result.members || 0));
   } catch (e) {
     ui.alert("Nothing was reset because the database archive failed.\n\n" + e.message);
@@ -497,6 +498,7 @@ function clearCurrentArchiveSnapshotForTest() {
   }
 
   SpreadsheetApp.flush();
+  resetPayoutRespectPresentation_(ss);
   ui.alert("✅ Current payout/archive snapshot cleared for restore testing. Raw attack data was left untouched.");
 }
 
@@ -645,6 +647,8 @@ function restoreArchivedWar_(archive) {
   if (typeof refreshDashboard === "function") {
     refreshDashboard();
   }
+  // Historical values are not re-derived from another loaded RD window.
+  resetPayoutRespectPresentation_(ss,{preserveArchivedValues:true});
 }
 
 function extractSpreadsheetId_(raw) {

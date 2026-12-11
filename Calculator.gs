@@ -52,6 +52,8 @@ function runPayoutMath() {
   // Clear E through Q (13 columns)
   payoutSheet.getRange(3, 5, lastPayoutRow - 2, 13).clearContent();
   let stats = {};
+  let respectDisplayReport = null;
+  if (payoutRespectColumnsOwned_(payoutSheet) && lastPayoutRow > 2) payoutSheet.getRange(3,18,lastPayoutRow-2,2).clearContent();
 
   const initStats = (name) => ({ 
     name: name, wh: 0, wa: 0, wl: 0, wi: 0, ch: 0, cs: 0, ret: 0, res: 0, abr: 0, ws: 0, t0: 0, t1: 0, t2: 0 
@@ -130,6 +132,7 @@ function runPayoutMath() {
     let rdData = rdSheet.getDataRange().getValues();
     if (rdData.length < 2) throw new Error("RD sheet has no attack rows.");
     const rdHeaders = headerMapFromRow_(rdData[0]);
+    try { respectDisplayReport = buildRespectBreakdownRows_(rdData,myFactionId); } catch (_e) {}
     const tCol = headerIndex_(rdHeaders, ["End Time", "Timestamp", "End"], true);
     const aIdCol = headerIndex_(rdHeaders, "Attacker ID", true);
     const aNameCol = headerIndex_(rdHeaders, "Attacker Name", true);
@@ -520,6 +523,9 @@ function runPayoutMath() {
 
   // Visually disable J1 so it stops causing confusion
   payoutSheet.getRange("J1").clearContent().setBackground("#e6e8eb");
+
+  try { refreshPayoutRespectPresentation_(ss,payoutSheet,respectDisplayReport); }
+  catch (_e) { ss.toast("Optional respect display unavailable; weighted payout calculations unchanged.","Respect reporting",5); }
 
   let finalMsg = targetFactionId 
     ? (payPostWar ? "Payout calculated! Multi-tier math updated in formulas." : "Payout calculated! Post-War hits removed & formulas updated.") 

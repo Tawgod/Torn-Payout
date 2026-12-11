@@ -87,6 +87,8 @@ function publishPayoutToPublic() {
     
     // Paste the local values directly over the copied sheet, locking in the math forever
     copiedSheet.getRange(1, 1, maxRows, maxCols).setValues(localValues);
+    // Public snapshots default to compact presentation; this is not access control.
+    if (payoutRespectColumnsOwned_(copiedSheet)) copiedSheet.hideColumns(19);
   }
 
   ui.alert(`✅ Success!\n\nYour payout for [${enemyName}] has been successfully published with locked values!`);
