@@ -19,7 +19,7 @@ jobs:
           node --check railway-api/server.js
       - name: Run independent offline contract fixtures
         run: |
-          for t in tests/test_milestone_respect_reconciliation.js tests/test_respect_breakdown_report.js tests/test_payout_respect_view.js tests/test_respect_projection.js tests/test_rob_attack_warehouse.js tests/test_rob_warehouse_proxy.js tests/test_real_war_workspace.js tests/test_real_war_workspace_view.js tests/test_war_research.js tests/test_completed_payout_audit.js tests/test_final_payout_audit_snapshot.js tests/test_real_war_operations.js tests/test_real_war_integrated_audit.js; do
+          for t in tests/test_milestone_respect_reconciliation.js tests/test_respect_breakdown_report.js tests/test_payout_respect_view.js tests/test_respect_projection.js tests/test_rob_attack_warehouse.js tests/test_rob_warehouse_proxy.js tests/test_real_war_workspace.js tests/test_real_war_workspace_view.js tests/test_war_research.js tests/test_completed_payout_audit.js tests/test_final_payout_audit_snapshot.js tests/test_real_war_operations.js tests/test_real_war_integrated_audit.js tests/test_payout_preparation.js; do
             echo "=== $t ==="
             node "$t" || exit 1
           done

@@ -1,4 +1,5 @@
 "use strict";
+const {simulateWeights}=require("./payoutPreparation");
 const {FIELDS:RESPECT_FIELDS,projectRespect}=require("./respectProjection");
 // Isolated candidate. Inject trusted server adapters only; no live routes or effects.
 function createRealWarWorkspace({authorize, loadReport, loadHistory, loadOwnBalance}) {
@@ -26,21 +27,7 @@ function createRealWarWorkspace({authorize, loadReport, loadHistory, loadOwnBala
     if(!r||!scopeEqual(r.scope,scope)||typeof r.revision!=="string"||!r.revision||!["current","historical"].includes(r.kind))throw Error("Report scope/revision mismatch");
     return r;
   }
-  function simulation(r,rows,weights){
-    if(r.completeness!=="complete"||r.freshness!=="fresh"||!num(r.pool)||r.pool<0)throw Error("Simulation requires complete current calculation inputs");
-    if(!r.weights||typeof r.weights!=="object"||!weights||typeof weights!=="object"||Array.isArray(weights))throw Error("Weights unavailable");
-    const keys=Object.keys(r.weights);
-    if(!keys.length||keys.some(k=>!metricKeys.includes(k))||Object.keys(weights).some(k=>!keys.includes(k)))throw Error("Invalid weight metric");
-    const effective={...r.weights,...weights};
-    if(Object.values(effective).some(v=>!num(v)||v<0||v>1000))throw Error("Invalid weight");
-    const scores=rows.map(m=>{
-      if(!keys.every(k=>num(m.metrics?.[k])&&m.metrics[k]>=0))throw Error("Incomplete simulation metrics");
-      return keys.reduce((s,k)=>s+m.metrics[k]*effective[k],0);
-    });
-    const total=scores.reduce((a,b)=>a+b,0);
-    if(!num(total)||total<=0)throw Error("No positive contribution");
-    return {label:"Hypothetical weight-only preview; not payable; exact Sheet parity pending",revision:r.revision,weights:effective,pool:r.pool,rows:rows.map((m,i)=>({id:m.id,name:label(m.name),baseline:money(m.estimatedPayout),estimate:r.pool*(scores[i]/total),delta:num(m.estimatedPayout)?r.pool*(scores[i]/total)-m.estimatedPayout:null}))};
-  }
+  function simulation(r,rows,weights){return simulateWeights(r,rows,weights);}
   function comparison(rows,ids,metric,version){
     if(![...metricKeys,...RESPECT_FIELDS].includes(metric)||!Array.isArray(ids)||ids.length>100||new Set(ids).size!==ids.length||ids.some(v=>!id(v)))throw Error("Invalid comparison");
     const selected=ids.map(v=>rows.find(m=>m.id===v));
