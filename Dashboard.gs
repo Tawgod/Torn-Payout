@@ -302,7 +302,7 @@ function fetchOfficialReports() {
               chainBonusCol >= 0 ? rdData[i][chainBonusCol] : 1
             );
             if (respectParts.isMilestone) {
-              totalBonusRespectToStrip += respectParts.bonusRespect;
+              totalBonusRespectToStrip += respectParts.milestoneRespect;
             }
           }
         }

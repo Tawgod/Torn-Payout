@@ -365,8 +365,11 @@ function createPortalRouter({ pool, sessionSecret, sheetBridges = {}, chainWatch
         const members=(data.members||[]).slice(0,50);
         const attacks=(data.recent_attacks||[]).slice(0,30);
         const bounties=(data.bounties||[]).slice(0,50);
-        const memberRows=members.map(m=>'<tr><td>'+esc(m.name)+'</td><td>'+num(m.war_hits)+'</td><td>'+num(m.chain_hits)+'</td><td>'+num(m.assists)+'</td><td>'+Number(m.base_respect||0).toFixed(2)+'</td><td>'+num(m.retaliations)+'</td><td>'+num(m.interruptions)+'</td></tr>').join("");
-        const attackRows=attacks.map(a=>'<tr><td>'+when(a.time)+'</td><td>'+esc(a.attacker_name)+'</td><td>'+esc(a.defender_name||a.defender_id)+'</td><td>'+esc(a.result)+'</td><td>'+Number(a.base_respect||0).toFixed(2)+'</td><td>'+(Number(a.chain_bonus||1)>1 ? esc(a.chain_bonus)+'x' : '—')+'</td></tr>').join("");
+        const split=data.respect_breakdown_version==="chain-scale-v2";
+        const respectValue=v=>split&&typeof v==="number"&&Number.isFinite(v)?v.toFixed(2):"Unavailable";
+        const respectCells=m=>[m.unscaled_respect,m.bonus_respect,m.milestone_respect,m.raw_respect].map(v=>'<td>'+esc(respectValue(v))+'</td>').join("");
+        const memberRows=members.map(m=>'<tr><td>'+esc(m.name)+'</td><td>'+num(m.war_hits)+'</td><td>'+num(m.chain_hits)+'</td><td>'+num(m.assists)+'</td><td>'+Number(m.base_respect||0).toFixed(2)+'</td>'+respectCells(m)+'<td>'+num(m.retaliations)+'</td><td>'+num(m.interruptions)+'</td></tr>').join("");
+        const attackRows=attacks.map(a=>'<tr><td>'+when(a.time)+'</td><td>'+esc(a.attacker_name)+'</td><td>'+esc(a.defender_name||a.defender_id)+'</td><td>'+esc(a.result)+'</td><td>'+Number(a.base_respect||0).toFixed(2)+'</td>'+respectCells(a)+'<td>'+(split&&Number(a.milestone_respect)>0 ? 'Milestone' : Number(a.chain_bonus||1)>1 ? esc(a.chain_bonus)+'x' : '—')+'</td></tr>').join("");
         const bountyRows=bounties.map(b=>'<tr><td>'+when(b.date_logged)+'</td><td>'+esc(b.placed_by)+'</td><td>'+esc(b.target)+'</td><td>'+num(b.quantity||1)+'</td><td>'+money(b.bounty_amount)+'</td><td>'+esc(b.status)+'</td></tr>').join("");
         let chainCard='<div class="card"><h2>Chain Watch</h2><p class="muted">No active Chain Watch information is available.</p></div>';
         if (cw && cw.active) {
@@ -383,12 +386,12 @@ function createPortalRouter({ pool, sessionSecret, sheetBridges = {}, chainWatch
           '<div class="card"><h2>'+esc(w.enemy_name||"Current War")+'</h2><p class="muted">War '+esc(w.war_id||"—")+' · score '+num(w.war_score)+' · '+esc(w.outcome||"Ongoing")+'</p></div>'+
           '<div class="grid">'+
             stat("War hits",num(t.war_hits))+stat("Chain hits",num(t.chain_hits))+stat("Assists",num(t.assists))+
-            stat("Base respect",Number(t.base_respect||0).toFixed(2))+stat("Retaliations",num(t.retaliations))+
+            stat("Ordinary respect (legacy total)",Number(t.base_respect||0).toFixed(2))+stat("Raw before chain scaling",respectValue(t.unscaled_respect))+stat("Ordinary bonus",respectValue(t.bonus_respect))+stat("Milestone respect",respectValue(t.milestone_respect))+stat("Total generated",respectValue(t.raw_respect))+stat("Retaliations",num(t.retaliations))+
             stat("Interruptions",num(t.interruptions))+stat("Overseas hits",num(t.overseas_hits))+stat("Chain bonus hits",num(t.chain_bonus_hits))+
           '</div>'+
           chainCard+
-          '<div class="card"><h2>Member Activity</h2><div class="scroll"><table><thead><tr><th>Member</th><th>War Hits</th><th>Chain Hits</th><th>Assists</th><th>Base Respect</th><th>Retals</th><th>Interrupts</th></tr></thead><tbody>'+memberRows+'</tbody></table></div></div>'+
-          '<div class="card"><h2>Recent Attacks</h2><div class="scroll"><table><thead><tr><th>Time</th><th>Attacker</th><th>Defender</th><th>Result</th><th>Base Respect</th><th>Chain Bonus</th></tr></thead><tbody>'+attackRows+'</tbody></table></div></div>'+
+          '<div class="card"><h2>Member Activity</h2><div class="scroll"><table><thead><tr><th>Member</th><th>War Hits</th><th>Chain Hits</th><th>Assists</th><th>Ordinary respect (legacy total)</th><th>Raw before chain</th><th>Bonus</th><th>Milestones</th><th>Total generated</th><th>Retals</th><th>Interrupts</th></tr></thead><tbody>'+memberRows+'</tbody></table></div></div>'+
+          '<div class="card"><h2>Recent Attacks</h2><div class="scroll"><table><thead><tr><th>Time</th><th>Attacker</th><th>Defender</th><th>Result</th><th>Ordinary respect (legacy total)</th><th>Raw before chain</th><th>Bonus</th><th>Milestones</th><th>Total generated</th><th>Chain modifier</th></tr></thead><tbody>'+attackRows+'</tbody></table></div></div>'+
           '<div class="card"><h2>Current Bounties</h2><div class="scroll"><table><thead><tr><th>Logged</th><th>Placed By</th><th>Target</th><th>Qty</th><th>Amount</th><th>Status</th></tr></thead><tbody>'+bountyRows+'</tbody></table></div></div>';
       }
       async function refreshLive() {

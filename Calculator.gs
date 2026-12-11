@@ -215,7 +215,7 @@ function runPayoutMath() {
 
         if (e.respect > 0) {
           const respectParts = payoutRespectBreakdown_(e.respect, e.cBonus);
-          stats[e.aId].res -= respectParts.bonusRespect;
+          stats[e.aId].res -= respectParts.milestoneRespect;
           if (stats[e.aId].res < 0) stats[e.aId].res = 0;
         }
 

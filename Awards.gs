@@ -82,6 +82,8 @@ function refreshAwards() {
   const topContribution = topFromPayout(2, 10);
 
   let adjustedRespectMap = new Map();
+  let rawRespectMap = new Map();
+  let ordinaryBonusMap = new Map();
   let adjustedHitCountMap = new Map();
   let bonusHits = [];
   let warlordMap = new Map();
@@ -116,7 +118,9 @@ function refreshAwards() {
       energyMap.set(name, (energyMap.get(name) || 0) + 25);
       adjustedRespectMap.set(name, (adjustedRespectMap.get(name) || 0) + adjustedRespect);
       if (!respectParts.isMilestone) adjustedHitCountMap.set(name, (adjustedHitCountMap.get(name) || 0) + 1);
-      if (respectParts.isMilestone) bonusHits.push([name, respectParts.bonusRespect]);
+      rawRespectMap.set(name, (rawRespectMap.get(name) || 0) + respectParts.unscaledRespect);
+      ordinaryBonusMap.set(name, (ordinaryBonusMap.get(name) || 0) + respectParts.bonusRespect);
+      if (respectParts.isMilestone) bonusHits.push([name, respectParts.milestoneRespect]);
       if (ret > 1) retalMap.set(name, (retalMap.get(name) || 0) + 1);
       if (overseas > 1) overseasMap.set(name, (overseasMap.get(name) || 0) + 1);
       if (warlord > 1) warlordMap.set(name, (warlordMap.get(name) || 0) + 1);
@@ -149,7 +153,9 @@ function refreshAwards() {
 
   // Dedicated open-ended lane: every actual chain-bonus hit is listed.
   // Nothing is placed below this block so multi-chain windows can grow freely.
-  writeAwardBlock_(awards, 32, 7, "🎯 Bonus Chain Hits", bonusHits, "#,##0");
+  writeAwardBlock_(awards, 32, 7, "🎯 Milestone Chain Hits", bonusHits, "#,##0");
+  writeAwardBlock_(awards, 32, 10, "Raw Respect (Before Chain Scale)", fromMap(rawRespectMap).filter(r=>r[1]>0), "#,##0.00");
+  writeAwardBlock_(awards, 32, 13, "Ordinary Bonus Respect", fromMap(ordinaryBonusMap).filter(r=>r[1]>0), "#,##0.00");
 
   awards.autoResizeRows(1, Math.min(awards.getMaxRows(), Math.max(60, 34 + bonusHits.length)));
 }

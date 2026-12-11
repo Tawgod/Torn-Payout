@@ -356,6 +356,7 @@ function buildWarLiveSnapshot_() {
       war_score: dash ? payoutWebSafeNumber_(labelValue_(dash, "War Score", 0)) : 0,
       outcome: dash ? String(labelValue_(dash, "Outcome (Result)", "") || "") : ""
     },
+    respect_breakdown_version: "chain-scale-v2",
     totals: {
       attacks_logged: 0,
       successful_hits: 0,
@@ -368,6 +369,9 @@ function buildWarLiveSnapshot_() {
       overseas_hits: 0,
       base_respect: 0,
       raw_respect: 0,
+      unscaled_respect: 0,
+      bonus_respect: 0,
+      milestone_respect: 0,
       chain_bonus_hits: 0
     },
     members: [],
@@ -416,6 +420,9 @@ function buildWarLiveSnapshot_() {
         overseas_hits: 0,
         base_respect: 0,
         raw_respect: 0,
+        unscaled_respect: 0,
+        bonus_respect: 0,
+        milestone_respect: 0,
         chain_bonus_hits: 0
       };
     }
@@ -469,6 +476,10 @@ function buildWarLiveSnapshot_() {
       m.base_respect += baseRespect;
       snapshot.totals.raw_respect += respect;
       snapshot.totals.base_respect += baseRespect;
+      for (const [field, value] of [["unscaled_respect", respectParts.unscaledRespect], ["bonus_respect", respectParts.bonusRespect], ["milestone_respect", respectParts.milestoneRespect]]) {
+        m[field] += value;
+        snapshot.totals[field] += value;
+      }
 
       if (isWarOpponent) {
         m.war_hits++;
@@ -495,7 +506,8 @@ function buildWarLiveSnapshot_() {
           attacker_name: m.name,
           multiplier: cBonus,
           raw_respect: respect,
-          base_respect: baseRespect
+          base_respect: baseRespect,
+          milestone_respect: respectParts.milestoneRespect
         });
       }
     }
@@ -525,6 +537,9 @@ function buildWarLiveSnapshot_() {
       result: resultText,
       raw_respect: respect,
       base_respect: baseRespect,
+      unscaled_respect: respectParts.unscaledRespect,
+      bonus_respect: respectParts.bonusRespect,
+      milestone_respect: respectParts.milestoneRespect,
       chain_bonus: cBonus,
       retaliation: retaliation,
       overseas: overseas

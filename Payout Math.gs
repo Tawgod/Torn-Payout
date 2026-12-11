@@ -1,19 +1,24 @@
+// Respect split v2: gross API respect = unscaled + ordinary chain bonus + milestone.
 function payoutRespectBreakdown_(rawRespect, chainBonus) {
   let raw = Number(rawRespect);
   if (!Number.isFinite(raw)) raw = 0;
-
   let multiplier = Number(chainBonus);
   if (!Number.isFinite(multiplier) || multiplier <= 0) multiplier = 1;
-
-  // Ordinary chain scaling (1–2x) is earned respect. Only Torn's flat
-  // milestone bonus hits are excluded from the ordinary respect total.
-  const milestone = [10,20,40,80,160,320,640,1280,2560,5120,10240,20480,40960].includes(multiplier);
-  const base = milestone && raw > 0 ? 0 : raw;
+  const milestone = [10,20,40,80,160,320,640,1280,2560,5120,10240,20480,40960].includes(multiplier) && raw > 0;
+  const milestoneRespect = milestone ? raw : 0;
+  const ordinaryRespect = raw - milestoneRespect;
+  // Other modifiers (fair fight, war, retaliation, etc.) remain part of
+  // unscaled earned respect. Do not reverse-engineer Torn's level-only base.
+  const unscaledRespect = multiplier > 1 && multiplier <= 2 && raw > 0
+    ? ordinaryRespect / multiplier : ordinaryRespect;
   return {
-    rawRespect: raw,
+    rawRespect: raw, // legacy wire field: actual total received, including milestones
     chainBonus: multiplier,
-    baseRespect: base,
-    bonusRespect: Math.max(0, raw - base),
-    isMilestone: milestone && raw > 0
+    baseRespect: ordinaryRespect, // existing payout-weight input, unchanged
+    ordinaryRespect,
+    unscaledRespect,
+    bonusRespect: Math.max(0, ordinaryRespect - unscaledRespect),
+    milestoneRespect,
+    isMilestone: milestone
   };
 }
