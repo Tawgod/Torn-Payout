@@ -23,4 +23,21 @@ id=46442;assert.throws(()=>ctx.requireTestFactionContext_(),/disagree/);
 props.data.ARCHIVE_FACTION_KEY="resolute";assert.equal(ctx.requireTestFactionContext_().spec.id,"46442");
 props.data.PAYOUT_TEST_SWITCH_PENDING="{}";assert.throws(()=>ctx.requireTestFactionContext_(),/interrupted/);
 delete props.data.PAYOUT_TEST_SWITCH_PENDING;book="original";assert.throws(()=>ctx.requireTestFactionContext_(),/Restricted/);
-console.log("18 TEST faction identity, request and isolation assertions passed");
+
+
+const war={rankedwarreport:{factions:{"40664":{score:5},"9":{score:2}}}};
+assert.equal(ctx.assertTestWarReport_(war,"40664"),war);
+assert.throws(()=>ctx.assertTestWarReport_(war,"46442"),/does not include/);
+const chain={chainreport:{factionID:46442,members:{"123":{attacks:5}}}};
+assert.equal(ctx.assertTestChainReport_(chain,"46442"),chain);
+assert.throws(()=>ctx.assertTestChainReport_(chain,"40664"),/not verified/);
+assert.throws(()=>ctx.assertTestChainReport_({chainreport:{members:{"123":{}}}},"46442"),/not verified/);
+assert.throws(()=>ctx.assertTestChainReport_({chainreport:{factionID:46442,members:{}}},"46442"),/not verified/);
+book="1Joj-Pc5kHqpx1Uqxu_v0xsx7hGqt5kuwJ_blNxqxooI";
+let lockCount=0,releases=0,busy=false;
+ctx.LockService={getScriptLock:()=>({tryLock:()=>{lockCount++;return !busy},releaseLock:()=>{releases++}})};
+assert.equal(ctx.withTestWorkspaceLock_(()=>ctx.withTestWorkspaceLock_(()=>42)),42);
+assert.equal(lockCount,1);assert.equal(releases,1);
+busy=true;assert.throws(()=>ctx.withTestWorkspaceLock_(()=>42),/in progress/);
+busy=false;assert.equal(ctx.withTestWorkspaceLock_(()=>43),43);
+console.log("29 TEST identity, report, lock and request assertions passed");

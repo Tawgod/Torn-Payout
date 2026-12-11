@@ -1,7 +1,8 @@
 // ==========================================
 // 1. MASTER IMPORTER (Timezone-Safe + Duplicate Shield)
 // ==========================================
-function importWarData(silentMode) {
+function importWarData(silentMode) {return withTestWorkspaceLock_(()=>importWarDataTestImpl_(silentMode));}
+function importWarDataTestImpl_(silentMode) {
   requireTestFactionContext_();
   silentMode = silentMode === true;
   const ss = SpreadsheetApp.getActiveSpreadsheet();

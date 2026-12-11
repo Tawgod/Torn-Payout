@@ -121,7 +121,14 @@ function restoreTestSnapshot_(ss,props,snapshot){
     target.clear();
     source.getRange(1,1,nr,nc).copyTo(target.getRange(1,1,nr,nc),SpreadsheetApp.CopyPasteType.PASTE_NORMAL,false);
     target.setFrozenRows(source.getFrozenRows());target.setFrozenColumns(source.getFrozenColumns());target.setHiddenGridlines(source.hasHiddenGridlines());
-    for(let c=1;c<=nc;c++){target.setColumnWidth(c,source.getColumnWidth(c));if(source.isColumnHiddenByUser(c))target.hideColumns(c);else target.showColumns(c);}
+    // The active tabs keep their standard dimensions. Preserve only the
+    // nonstandard dashboard/payout widths and known visibility controls.
+    if(name==="Dashboard"||name==="Payouts"){
+      for(let c=1;c<=Math.min(nc,26);c++)target.setColumnWidth(c,source.getColumnWidth(c));
+    }
+    if(name==="Payouts")for(const c of [1,20,22])if(c<=nc){
+      if(source.isColumnHiddenByUser(c))target.hideColumns(c);else target.showColumns(c);
+    }
   }
   const cfg=ss.getSheetByName(SETTINGS.configSheet);
   cfg.getRange("B4:B6").setValues(snapshot.config.map(x=>[testDecodeCell_(x)]));
@@ -150,7 +157,7 @@ function finalizeTestFactionSwitch_(ss,props){
   if(!ensureTestFactionSelector_(ss))throw Error("TEST selector area occupied.");
   const key=String(props.getProperty("ARCHIVE_FACTION_KEY")),dash=ss.getSheetByName(SETTINGS.dashboardSheet);
   dash.getRange("C29:C31").setValues([[testFactionSpec_(key).name],[testFactionSpec_(key).name],["Ready — TEST only; Railway reads"]]);
-  syncPayoutRespectVisibility_(ss);SpreadsheetApp.flush();props.deleteProperty("PAYOUT_TEST_SWITCH_PENDING");
+  syncPayoutRespectVisibility_(ss);SpreadsheetApp.flush();props.setProperty("PAYOUT_TEST_CONTEXT_REVISION",String(Date.now()));props.deleteProperty("PAYOUT_TEST_SWITCH_PENDING");
 }
 function applySelectedTestFaction(){
   const initial=requireTestFactionContext_();requireTestSwitchReady_(initial.ss);

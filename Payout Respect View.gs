@@ -113,7 +113,8 @@ function resetPayoutRespectPresentation_(ss,{preserveArchivedValues=false}={}){
 
 // Explicit local-only menu action: does not rebuild Payouts, fetch Torn,
 // publish reports, change weights or initiate payments.
-function refreshPayoutRespectDisplay(){
+function refreshPayoutRespectDisplay() {return withTestWorkspaceLock_(()=>refreshPayoutRespectDisplayTestImpl_());}
+function refreshPayoutRespectDisplayTestImpl_() {
   requireTestFactionContext_();
   const ss=SpreadsheetApp.getActiveSpreadsheet();
   const payout=ss.getSheetByName(SETTINGS.payoutSheet),rd=ss.getSheetByName(SETTINGS.rdSheet||"RD");

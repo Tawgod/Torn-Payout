@@ -1,4 +1,5 @@
-function buildPayoutTab() {
+function buildPayoutTab() {return withTestWorkspaceLock_(()=>buildPayoutTabTestImpl_());}
+function buildPayoutTabTestImpl_() {
   requireTestFactionContext_();
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const rosterSheet = ss.getSheetByName(SETTINGS.rosterSheet);

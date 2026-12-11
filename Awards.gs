@@ -46,7 +46,8 @@ function writeAwardBlock_(sheet, startRow, startCol, title, rows, numberFormat) 
   if (numberFormat) sheet.getRange(startRow + 1, startCol + 1, count, 1).setNumberFormat(numberFormat);
 }
 
-function refreshAwards() {
+function refreshAwards() {return withTestWorkspaceLock_(()=>refreshAwardsTestImpl_());}
+function refreshAwardsTestImpl_() {
   requireTestFactionContext_();
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const awards = getOrCreateAwardsSheet_();

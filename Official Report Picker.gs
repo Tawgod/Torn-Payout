@@ -109,6 +109,7 @@ function applySelection(){
     .withFailureHandler(err=>{btn.disabled=false;loadFail(err);})
     .applyOfficialReportSelection({
       factionId:DATA.factionId,
+      contextRevision:DATA.contextRevision,
       war:war,
       chains:chains,
       startBoundary:document.getElementById("startBoundary").value,
@@ -122,7 +123,8 @@ google.script.run.withSuccessHandler(render).withFailureHandler(loadFail).getRec
   SpreadsheetApp.getUi().showModalDialog(html, "Official Torn Reports");
 }
 
-function getRecentOfficialReportOptions() {
+function getRecentOfficialReportOptions() {return withTestWorkspaceLock_(()=>getRecentOfficialReportOptionsTestImpl_());}
+function getRecentOfficialReportOptionsTestImpl_() {
   requireTestFactionContext_();
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const cfgSheet = ss.getSheetByName(SETTINGS.configSheet);
@@ -153,7 +155,7 @@ function getRecentOfficialReportOptions() {
     .sort((a,b) => (b.end || b.start || 0) - (a.end || a.start || 0))
     .slice(0, 30);
 
-  return {factionId,wars:wars, chains:chains};
+  return {factionId,contextRevision:PropertiesService.getDocumentProperties().getProperty("PAYOUT_TEST_CONTEXT_REVISION")||"initial",wars:wars, chains:chains};
 }
 
 function normalizeRecentReportList_(src, kind) {
@@ -207,10 +209,11 @@ function reportUnix_(v) {
   return isNaN(ms) ? null : Math.floor(ms / 1000);
 }
 
-function applyOfficialReportSelection(selection) {
+function applyOfficialReportSelection(selection) {return withTestWorkspaceLock_(()=>applyOfficialReportSelectionTestImpl_(selection));}
+function applyOfficialReportSelectionTestImpl_(selection) {
   const ctx=requireTestFactionContext_();
   selection = selection || {};
-  if(String(selection.factionId||"")!==ctx.spec.id)throw Error("Faction changed while report picker was open. Reopen it.");
+  if(String(selection.factionId||"")!==ctx.spec.id||selection.contextRevision!==(ctx.props.getProperty("PAYOUT_TEST_CONTEXT_REVISION")||"initial"))throw Error("TEST workspace changed while report picker was open. Reopen it.");
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const dash = ss.getSheetByName(SETTINGS.dashboardSheet);
   if (!dash) throw new Error("Dashboard sheet not found.");
