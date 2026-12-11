@@ -53,7 +53,9 @@ function runPayoutMath() {
   payoutSheet.getRange(3, 5, lastPayoutRow - 2, 13).clearContent();
   let stats = {};
   let respectDisplayReport = null;
-  if (payoutRespectColumnsOwned_(payoutSheet) && lastPayoutRow > 2) payoutSheet.getRange(3,18,lastPayoutRow-2,2).clearContent();
+  try {
+    if (payoutRespectColumnsOwned_(payoutSheet) && lastPayoutRow > 2) payoutSheet.getRange(3,18,lastPayoutRow-2,2).clearContent();
+  } catch (_e) { ss.toast("Optional respect detail could not be cleared; verify its freshness.","Respect reporting",5); }
 
   const initStats = (name) => ({ 
     name: name, wh: 0, wa: 0, wl: 0, wi: 0, ch: 0, cs: 0, ret: 0, res: 0, abr: 0, ws: 0, t0: 0, t1: 0, t2: 0 

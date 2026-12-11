@@ -78,9 +78,19 @@ function createRealWarWorkspace({authorize, loadReport, loadHistory, loadOwnBala
     if(tab==="dashboard"||tab==="payouts"){
       // Explicitly approved member transparency projection, never a raw sheet.
       if(!await allowed("reports.view_transparency",r))throw Error("Transparency projection unavailable");
-      return {...base,summary:{totalHits:money(r.totalHits),payoutPool:money(r.pool)},members:rows.map(m=>({...publicMember(m),respect:projectRespect(r.respectBreakdownVersion,m.metrics)}))};
+      const summary={totalHits:money(r.totalHits),payoutPool:money(r.pool)};
+      if(tab==="dashboard")return {...base,summary,members:rows.map(m=>({...publicMember(m),respect:projectRespect(r.respectBreakdownVersion,m.metrics)}))};
+      const showBonus=request.showBonus===true||request.showBonus==="1";
+      return {...base,summary,showBonus,members:rows.map(m=>{
+        const p=projectRespect(r.respectBreakdownVersion,m.metrics),net=money(m.metrics?.netRespect);
+        const reconciled=net!==null&&p.rawRespect!==null&&p.bonusRespect!==null&&Math.abs(p.rawRespect+p.bonusRespect-net)<=1e-6*Math.max(1,Math.abs(net));
+        // Do not send milestone or gross respect in the payout projection.
+        const respect={rawRespect:reconciled?p.rawRespect:null,netRespect:net};
+        if(showBonus)respect.bonusRespect=reconciled?p.bonusRespect:null;
+        return {...publicMember(m),respect};
+      })};
     }
-    if(tab==="final-payouts")return {...base,members:rows.map(m=>({...detail(m),respect:projectRespect(r.respectBreakdownVersion,m.metrics)}))};
+    if(tab==="final-payouts")return {...base,members:rows.map(detail)};
     if(tab==="expenses")return {...base,expenses:(Array.isArray(r.expenses)?r.expenses:[]).slice(0,500).map(e=>({category:label(e.category),amount:money(e.amount)}))};
     if(tab==="raw-data"){
       if(!Array.isArray(r.attacks)||r.attacks.length>500)throw Error("Bounded raw page unavailable");

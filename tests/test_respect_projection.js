@@ -7,7 +7,7 @@ const {createWarResearch}=require("../railway-api/warResearch");
 async function run(){
  const scope={environmentId:"test",familyId:"fam",guildId:"1",factionId:"2",registryRevision:"r1"};
  const ctx={actualTornId:"10"};
- const metrics={rawRespect:70,bonusRespect:20,milestoneRespect:20,grossRespect:110,warHits:4};
+ const metrics={rawRespect:70,bonusRespect:20,milestoneRespect:20,grossRespect:110,netRespect:90,warHits:4};
  const report={scope,id:"w1",revision:"r1",kind:"current",published:true,completeness:"complete",freshness:"fresh",pool:100,weights:{warHits:1},respectBreakdownVersion:"chain-scale-v2",members:[{id:"10",name:"A",metrics,estimatedPayout:100}],attacks:[]};
  const make=r=>createRealWarWorkspace({authorize:async()=>true,loadReport:async()=>r,loadHistory:async()=>[],loadOwnBalance:async()=>null});
  assert.equal(projectRespect("chain-scale-v2",metrics).bonusRespect,20);
@@ -16,6 +16,24 @@ async function run(){
  const current=await make(report).view(ctx,scope);
  assert.equal(current.members[0].respect.rawRespect,70);
  assert.ok(renderRealWarWorkspace(current).includes("Ordinary bonus"));
+ const compact=await make(report).view(ctx,scope,{tab:"payouts"});
+ const compactHtml=renderRealWarWorkspace(compact);
+ assert.equal(compact.members[0].respect.rawRespect,70);
+ assert.equal(compact.members[0].respect.netRespect,90);
+ assert.ok(!Object.hasOwn(compact.members[0].respect,"bonusRespect"));
+ assert.ok(!Object.hasOwn(compact.members[0].respect,"milestoneRespect"));
+ assert.ok(!Object.hasOwn(compact.members[0].respect,"grossRespect"));
+ assert.ok(!compactHtml.includes("<th scope=\"col\">Bonus respect</th>"));
+ assert.ok(!compactHtml.includes("<th scope=\"col\">Milestones</th>"));
+ assert.ok(compactHtml.includes('name="showBonus" value="1"'));
+ const expanded=await make(report).view(ctx,scope,{tab:"payouts",showBonus:"1"});
+ assert.equal(expanded.members[0].respect.bonusRespect,20);
+ assert.ok(renderRealWarWorkspace(expanded).includes('<th scope="col">Bonus respect</th>'));
+ assert.ok(!Object.hasOwn(expanded.members[0].respect,"milestoneRespect"));
+ assert.ok(renderRealWarWorkspace(expanded).includes('value="1" checked'));
+ const mismatch=await make({...report,members:[{...report.members[0],metrics:{...metrics,netRespect:5}}]}).view(ctx,scope,{tab:"payouts",showBonus:true});
+ assert.equal(mismatch.members[0].respect.rawRespect,null);
+ assert.equal(mismatch.members[0].respect.bonusRespect,null);
  const compare=await make(report).view(ctx,scope,{tab:"participation",metric:"bonusRespect"});
  assert.equal(compare.comparison.mean,20);
  const old=await make({...report,respectBreakdownVersion:undefined}).view(ctx,scope);
@@ -27,6 +45,6 @@ async function run(){
  assert.equal(result.rows[0].total,20);
  assert.equal(result.rows[0].missing,1);
  await assert.rejects(()=>make(report).view(ctx,scope,{tab:"simulation",weights:{bonusRespect:1}}));
- console.log("11 scoped respect projection assertions passed");
+ console.log("25 scoped respect projection assertions passed");
 }
 run().catch(e=>{console.error(e);process.exitCode=1});
