@@ -20,10 +20,10 @@ jobs:
       - name: Validate exact candidate offline
         run: |
           node -e 'const fs=require("fs");for(const f of fs.readdirSync(".").filter(x=>x.endsWith(".gs")))new Function(fs.readFileSync(f,"utf8"));'
-          for t in tests/test_milestone_respect_reconciliation.js tests/test_respect_breakdown_report.js tests/test_payout_respect_view.js tests/test_payout_extra_metrics.js tests/test_respect_projection.js tests/test_rob_attack_warehouse.js tests/test_rob_warehouse_proxy.js; do
+          for t in tests/test_milestone_respect_reconciliation.js tests/test_respect_breakdown_report.js tests/test_payout_respect_view.js tests/test_payout_extra_metrics.js tests/test_respect_projection.js tests/test_rob_attack_warehouse.js tests/test_rob_warehouse_proxy.js tests/test_test_faction_workspace.js; do
             node "$t" || exit 1
           done
-      - name: Verify binding, snapshot and update only TEST Apps Script HEAD
+      - name: Verify binding, snapshot and update TEST HEAD and existing TEST bridge only
         env:
           CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
         run: node scripts/deploy-ironsides-test-only.cjs

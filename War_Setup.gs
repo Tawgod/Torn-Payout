@@ -1,4 +1,5 @@
 function fetchActiveWarDetails() {
+  requireTestFactionContext_();
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const dashSheet = ss.getSheetByName(SETTINGS.dashboardSheet);
   if (!dashSheet) {

@@ -1,4 +1,5 @@
 function runPayoutAudit() {
+  requireTestFactionContext_();
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const finalSheet = ss.getSheetByName(SETTINGS.finalSheet);
 

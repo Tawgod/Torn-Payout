@@ -3,7 +3,8 @@ const fs=require("node:fs");
 const cp=require("node:child_process");
 const SCRIPT="1k8GY6kOejRDWjJqrpF2_txw0SkeCo5ETX4aarGgqqfK_VJAoe3PCQw3d";
 const BOOK="1Joj-Pc5kHqpx1Uqxu_v0xsx7hGqt5kuwJ_blNxqxooI";
-const BASE="dbbe379f63479c86f9d520d0f9e91e4343fee219";
+const BASE="a02c676a97315b10ae006720c3a1931d0aa00fa9";
+const DEPLOYMENT="AKfycbwWMNOC3o9HA3wMoEB6L1UM7ovTqAWO2T3EPgskXRqtu8MAERiO-scIVCmO1oUTqJ9VNA";
 const root="https://script.googleapis.com/v1/projects/"+SCRIPT;
 async function main(){
  const rc=JSON.parse(process.env.CLASPRC_JSON||"{}");
@@ -26,6 +27,12 @@ async function main(){
  const project=await api(root);
  if(project.scriptId!==SCRIPT||project.parentId!==BOOK)throw Error("TEST workbook binding not proven; no write");
  console.log("Verified test script parent workbook; original excluded.");
+ const deployments=await api(root+"/deployments");
+ if(deployments.nextPageToken)throw Error("TEST deployment inventory incomplete");
+ const web=(deployments.deployments||[]).filter(d=>d.deploymentConfig?.versionNumber>0&&(d.entryPoints||[]).some(e=>e.entryPointType==="WEB_APP"));
+ if(web.length!==1||web[0].deploymentId!==DEPLOYMENT)throw Error("Unexpected TEST web deployment inventory; no write");
+ const oldDeployment=web[0].deploymentConfig;
+ console.log("Verified the only active versioned TEST web app; previous version "+oldDeployment.versionNumber);
  const content=await api(root+"/content");
  const norm=x=>String(x??"").replace(/\r\n/g,"\n").trimEnd();
  const oldFiles=new Map(content.files.map(f=>[f.name,{name:f.name,type:f.type,source:f.source}]));
@@ -41,7 +48,9 @@ async function main(){
    if(previous===null&&current)throw Error("New source name already exists: "+name+"; no write");
    wanted.set(name,{name,type:"SERVER_JS",source:next});
  }
- if([...wanted].every(([n,f])=>norm(oldFiles.get(n)?.source)===norm(f.source))){console.log("TEST already matches candidate.");return;}
+ const alreadyMatches=[...wanted].every(([n,f])=>norm(oldFiles.get(n)?.source)===norm(f.source));
+ if(alreadyMatches)console.log("TEST HEAD already matches candidate; checking web version.");
+ if(!alreadyMatches){
  const version=await api(root+"/versions","POST",{description:"TEST pre-integration recovery snapshot"});
  if(!Number.isInteger(version.versionNumber))throw Error("TEST rollback version not established");
  console.log("TEST rollback version "+version.versionNumber);
@@ -52,6 +61,13 @@ async function main(){
  await api(root+"/content","PUT",{files:[...wanted.values()]});
  const verified=await api(root+"/content");
  if(signature(verified.files)!==signature([...wanted.values()]))throw Error("TEST readback mismatch; inspect rollback version");
- console.log("TEST HEAD updated and exact source readback verified; "+changes.length+" candidate paths; deployed web app unchanged.");
+ console.log("TEST HEAD updated and exact source readback verified; "+changes.length+" candidate paths.");
+ }
+ const release=await api(root+"/versions","POST",{description:"TEST faction workspace isolation and switch"});
+ if(!Number.isInteger(release.versionNumber))throw Error("TEST release version not established");
+ await api(root+"/deployments/"+DEPLOYMENT,"PUT",{deploymentConfig:{versionNumber:release.versionNumber,manifestFileName:oldDeployment.manifestFileName||"appsscript",description:"Torn Payout TEST multi-faction bridge"}});
+ const readback=await api(root+"/deployments/"+DEPLOYMENT);
+ if(readback.deploymentId!==DEPLOYMENT||readback.deploymentConfig.versionNumber!==release.versionNumber)throw Error("TEST bridge version readback mismatch");
+ console.log("Verified TEST bridge version "+release.versionNumber+"; original excluded.");
 }
 main().catch(e=>{console.error(e.message);process.exitCode=1});

@@ -100,6 +100,7 @@ function fetchFactionGiveFundsNews_(window) {
 }
 
 function buildPayoutReconciliationReport() {
+  requireTestFactionContext_();
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const finalSheet = ss.getSheetByName(SETTINGS.finalSheet || "Final Payout");
   if (!finalSheet || finalSheet.getLastRow() < 2) {
