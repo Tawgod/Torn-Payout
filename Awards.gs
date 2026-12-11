@@ -161,5 +161,6 @@ function refreshAwards() {
   writeAwardBlock_(awards, 32, 13, "Ordinary Bonus Respect", fromMap(ordinaryBonusMap).filter(r=>r[1]>0), "#,##0.00");
 
   awards.autoResizeRows(1, Math.min(awards.getMaxRows(), Math.max(60, 34 + bonusHits.length)));
-  refreshRespectBreakdown_(ss, loadedRespectRows, myFactionId);
+  try { refreshRespectBreakdown_(ss, loadedRespectRows, myFactionId); }
+  catch (_e) { ss.toast("Respect Breakdown refresh failed; check the report generation time. Existing payout calculations are unchanged.","Respect reporting",5); }
 }

@@ -38,9 +38,11 @@ function refreshRespectBreakdown_(ss, data, factionId) {
     ss.toast("Respect Breakdown tab exists with unrecognized ownership; left unchanged.","Respect reporting",5);
     return;
   }
-  const report=buildRespectBreakdownRows_(data,factionId);
+  let report;
+  try { report=buildRespectBreakdownRows_(data,factionId); }
+  catch (_e) { report={status:"Unavailable — required RD headers missing or invalid",rows:[],total:null}; }
   if(!sheet)sheet=ss.insertSheet(title);
-  const rows=[[marker,"","","","","","",""],[report.status,"","","","","","",""],["Member ID","Name","Raw before chain","Ordinary bonus","Milestone respect","Ordinary total","Total generated","Coverage"],...(report.total?[report.total]:[]),...report.rows];
+  const rows=[[marker,"","","","","","",""],[report.status,"Faction "+String(factionId||"unknown"),"Generated UTC",new Date().toISOString(),"","","",""],["Member ID","Name","Raw before chain","Ordinary bonus","Milestone respect","Ordinary total","Total generated","Coverage"],...(report.total?[report.total]:[]),...report.rows];
   if(sheet.getMaxRows()<rows.length)sheet.insertRowsAfter(sheet.getMaxRows(),rows.length-sheet.getMaxRows());
   sheet.getRange(1,1,Math.max(rows.length,sheet.getLastRow()),8).clearContent();
   sheet.getRange(1,1,rows.length,8).setValues(rows);
