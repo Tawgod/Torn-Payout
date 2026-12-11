@@ -533,7 +533,10 @@ function refreshDashboardTestImpl_(verifiedWar) {
         }
       }
     }
-  } catch (e) {}
+  } catch (e) {
+    ss.toast("War context unavailable or mismatched; no live summary refreshed.","TEST payout",6);
+    return;
+  }
 
   const receipt=testCurrentRdReceipt_(ctx),official=testParseProperty_(ctx.props,TEST_OFFICIAL_RECEIPT);
   if(!receipt){dashSheet.getRange("C16:C19").clearContent();ss.toast("Attack window must be imported before refreshing attack summaries.","TEST payout",5);return;}

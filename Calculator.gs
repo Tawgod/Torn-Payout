@@ -3,7 +3,7 @@
 // ==========================================
 function runPayoutMath() {return withTestWorkspaceLock_(()=>runPayoutMathTestImpl_());}
 function runPayoutMathTestImpl_() {
-  assertTestCalculationReady_();
+  const ctx=assertTestCalculationReady_();ctx.props.deleteProperty(TEST_CALC_RECEIPT);
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const ui = SpreadsheetApp.getUi();
 
@@ -540,5 +540,6 @@ function runPayoutMathTestImpl_() {
   let finalMsg = targetFactionId 
     ? (payPostWar ? "Payout calculated! Multi-tier math updated in formulas." : "Payout calculated! Post-War hits removed & formulas updated.") 
     : "Chain-Only Payout calculated! (Multi-tier saves mapped)";
+  SpreadsheetApp.flush();recordTestCalculation_(ctx);
   ss.toast(finalMsg, "Success", 5);
 }

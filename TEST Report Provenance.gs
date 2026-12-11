@@ -2,6 +2,7 @@
 const TEST_RD_RECEIPT="PAYOUT_TEST_RD_RECEIPT";
 const TEST_OFFICIAL_RECEIPT="PAYOUT_TEST_OFFICIAL_RECEIPT";
 const TEST_WORKSPACE_MODE="PAYOUT_TEST_WORKSPACE_MODE";
+const TEST_CALC_RECEIPT="PAYOUT_TEST_CALC_RECEIPT";
 function testDateParts_(v){
   if(v===null||v===undefined||v==="")throw Error("Select both payout dates.");
   let d;
@@ -88,11 +89,11 @@ function testNormalizeImportedAttacks_(data,headers,factionId,window){
 }
 function recordTestRdReceipt_(ctx,window,source,rows,duplicates){
   const r={key:ctx.key,start:window.start,end:window.end,source,rows,duplicates,importId:Utilities.getUuid(),loadedAt:new Date().toISOString()};
-  ctx.props.setProperty(TEST_RD_RECEIPT,JSON.stringify(r));ctx.props.deleteProperty(TEST_OFFICIAL_RECEIPT);
+  ctx.props.setProperty(TEST_RD_RECEIPT,JSON.stringify(r));ctx.props.deleteProperty(TEST_OFFICIAL_RECEIPT);ctx.props.deleteProperty(TEST_CALC_RECEIPT);
   return r;
 }
 function invalidateTestRd_(ctx){
-  ctx.props.deleteProperty(TEST_RD_RECEIPT);ctx.props.deleteProperty(TEST_OFFICIAL_RECEIPT);
+  ctx.props.deleteProperty(TEST_RD_RECEIPT);ctx.props.deleteProperty(TEST_OFFICIAL_RECEIPT);ctx.props.deleteProperty(TEST_CALC_RECEIPT);
 }
 function testArchivePayload_(archive,key){
   if(!archive||String(archive.faction_key||"")!==key)throw Error("Archived report faction mismatch.");
@@ -126,4 +127,37 @@ function startFreshTestWorkingReport(){
     dash.getRange("C31").setValue("Working report — choose new reports and time window");
     dash.getRange("C33").setValue("New import required");
   });
+}
+
+function recordTestCalculation_(ctx){
+  const r=testCurrentRdReceipt_(ctx);
+  if(!r)throw Error("Attack window changed during calculation; calculate again.");
+  ctx.props.setProperty(TEST_CALC_RECEIPT,r.importId);
+}
+function assertTestCalculated_(){
+  const ctx=assertTestCalculationReady_(),r=testCurrentRdReceipt_(ctx);
+  if(ctx.props.getProperty(TEST_CALC_RECEIPT)!==r.importId)throw Error("Calculate Payout Metrics before generating Final Payouts.");
+  return ctx;
+}
+function handleTestReportEdit_(e){
+  if(!e?.range)return;
+  const sheet=e.range.getSheet(),name=sheet.getName(),props=PropertiesService.getDocumentProperties();
+  if(name===SETTINGS.rdSheet){invalidateTestRd_({props});return;}
+  if(name==="Official War Report"||name==="Official Chain Report"){props.deleteProperty(TEST_OFFICIAL_RECEIPT);props.deleteProperty(TEST_CALC_RECEIPT);return;}
+  if(name===SETTINGS.dashboardSheet){
+    const touches=(r,c)=>e.range.getRow()<=r&&e.range.getLastRow()>=r&&e.range.getColumn()<=c&&e.range.getLastColumn()>=c;
+    if(touches(32,3)||[3,4,5,6,7,8].some(r=>touches(r,6))){
+      invalidateTestRd_({props});sheet.getRange("C33").setValue("Selection changed — import required");
+    }
+    props.deleteProperty(TEST_CALC_RECEIPT);
+  }
+  if(name===SETTINGS.payoutSheet&&e.range.getLastRow()>=3)props.deleteProperty(TEST_CALC_RECEIPT);
+}
+function checkTestWorkspaceReadiness(){
+  const ctx=requireTestFactionContext_(),ui=SpreadsheetApp.getUi(),dash=ctx.ss.getSheetByName(SETTINGS.dashboardSheet);
+  const out=["Faction: "+ctx.spec.name,"Mode: "+(ctx.props.getProperty(TEST_WORKSPACE_MODE)==="archive"?"Historical read-only":"Working report")];
+  try{const w=testReadPayoutWindow_(dash);out.push("UTC window: "+new Date(w.start).toISOString()+" to "+new Date(w.end).toISOString());}catch(e){out.push(e.message);}
+  const r=testCurrentRdReceipt_(ctx);out.push(r?"Attack rows: "+r.rows+" (coverage not certified)":"Attack import: required");
+  try{assertTestCalculated_();out.push("Calculation receipt: current");}catch(e){out.push(e.message);}
+  ui.alert("TEST workspace readiness",out.join("\n"),ui.ButtonSet.OK);
 }

@@ -1,6 +1,6 @@
 function buildPayoutTab() {return withTestWorkspaceLock_(()=>buildPayoutTabTestImpl_());}
 function buildPayoutTabTestImpl_() {
-  const ctx=requireTestFactionContext_();assertTestWorkingMode_(ctx);
+  const ctx=requireTestFactionContext_();assertTestWorkingMode_(ctx);ctx.props.deleteProperty(TEST_CALC_RECEIPT);
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const rosterSheet = ss.getSheetByName(SETTINGS.rosterSheet);
   const dashboardName = SETTINGS.dashboardSheet;
@@ -182,7 +182,8 @@ function buildPayoutTabTestImpl_() {
   SpreadsheetApp.flush();
   
   // Triggers the Calculator to inject the live dashboard links into O, P, Q
-  if (typeof runPayoutMath === "function"&&testCurrentRdReceipt_(ctx)) {
+  let ready=false;try{assertTestCalculationReady_();ready=true;}catch(_e){}
+  if (typeof runPayoutMath === "function"&&ready) {
     runPayoutMath();
   } else {ss.toast("Payout layout ready; import the selected attack window before calculation.","TEST payout",5);}
 }
