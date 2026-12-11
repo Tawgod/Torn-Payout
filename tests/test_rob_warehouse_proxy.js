@@ -29,6 +29,13 @@ const { buildRobWarehouseRequest, fetchRobWarehousePage } = require("../railway-
   assert.ok(r.url.includes("cursor_id=77"));
   assert.ok(r.url.includes("cursor_started=1970-01-01T00%3A18%3A20.123456%2B00%3A00"));
   assert.ok(!r.url.includes("ignored"));
+  const first=buildRobWarehouseRequest("https://rob.example",40664,{from:1000,to:2000});
+  assert.strictEqual(first.status,200);
+  assert.ok(first.url.includes("cursor_id=0"));
+  assert.ok(!first.url.includes("cursor_started="));
+  for (const query of [{cursor_started:"1970-01-01T00:16:40Z",cursor_id:0},{cursor_id:12}]) {
+    assert.strictEqual(buildRobWarehouseRequest("https://rob.example",40664,{from:1000,to:2000,...query}).status,400);
+  }
 })();
 
 (async function testAuthenticatedProxyContract() {

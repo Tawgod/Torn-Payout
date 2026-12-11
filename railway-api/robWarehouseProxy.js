@@ -29,7 +29,8 @@ function buildRobWarehouseRequest(baseUrl, factionId, query = {}) {
   if (!limit || limit < 1 || limit > 5000) {
     return { error: "Invalid payout export limit", status: 400 };
   }
-  if (cursorId === null || cursorId < 0) {
+  if (cursorId === null || !Number.isSafeInteger(cursorId) || cursorId < 0 ||
+      (cursorStarted ? cursorId === 0 : cursorId !== 0)) {
     return { error: "Invalid payout export cursor", status: 400 };
   }
 
