@@ -1,4 +1,5 @@
 "use strict";
+const {FIELDS:RESPECT_FIELDS,projectRespect}=require("./respectProjection");
 // Read-only stored report and intelligence projections. No collectors or game actions.
 function createWarResearch({authorize,loadReports,loadOpponents}) {
   if(![authorize,loadReports,loadOpponents].every(x=>typeof x==="function"))throw Error("Trusted adapters required");
@@ -8,7 +9,7 @@ function createWarResearch({authorize,loadReports,loadOpponents}) {
   const finite=v=>typeof v==="number"&&Number.isFinite(v);
   const utc=v=>typeof v==="string"&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,3})?Z$/.test(v)&&Number.isFinite(Date.parse(v));
   const same=(a,b)=>a&&b&&["environmentId","familyId","guildId","factionId","registryRevision"].every(k=>a[k]===b[k]);
-  const metrics=["warHits","chainHits","warAssists","warLosses","warInterruptions","retaliations","chainSaves","netRespect","bonusRespect","warScore","warlordHits","pushes"];
+  const metrics=["warHits","chainHits","warAssists","warLosses","warInterruptions","retaliations","chainSaves","netRespect",...RESPECT_FIELDS,"warScore","warlordHits","pushes"];
   async function gate(ctx,scope,cap,resource){
     if(!id(ctx?.actualTornId)||!id(scope?.guildId)||!id(scope?.factionId)||!["environmentId","familyId","registryRevision"].every(k=>str(scope[k]))||await authorize(ctx,scope,cap,resource)!==true)throw Error("Forbidden");
   }
@@ -40,8 +41,9 @@ function createWarResearch({authorize,loadReports,loadOpponents}) {
       for(const [memberId,b] of byMember){
         const m=roster.get(memberId);
         if(!m){if(coverage)b.notOnRoster++;else b.unverifiedRoster++;continue}
-        if(!coverage||!finite(m.metrics?.[metric])){b.missing++;continue}
-        b.values.push({reportId:r.id,value:m.metrics[metric]});
+        const value=RESPECT_FIELDS.includes(metric)?projectRespect(r.respectBreakdownVersion,m.metrics)[metric]:m.metrics?.[metric];
+        if(!coverage||!finite(value)){b.missing++;continue}
+        b.values.push({reportId:r.id,value});
       }
     }
     const rows=[...byMember.values()].map(b=>{

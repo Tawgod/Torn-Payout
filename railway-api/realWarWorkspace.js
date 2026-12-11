@@ -1,4 +1,5 @@
 "use strict";
+const {FIELDS:RESPECT_FIELDS,projectRespect}=require("./respectProjection");
 // Isolated candidate. Inject trusted server adapters only; no live routes or effects.
 function createRealWarWorkspace({authorize, loadReport, loadHistory, loadOwnBalance}) {
   if (![authorize,loadReport,loadHistory,loadOwnBalance].every(f=>typeof f==="function")) throw Error("Trusted adapters required");
@@ -40,13 +41,14 @@ function createRealWarWorkspace({authorize, loadReport, loadHistory, loadOwnBala
     if(!num(total)||total<=0)throw Error("No positive contribution");
     return {label:"Hypothetical weight-only preview; not payable; exact Sheet parity pending",revision:r.revision,weights:effective,pool:r.pool,rows:rows.map((m,i)=>({id:m.id,name:label(m.name),baseline:money(m.estimatedPayout),estimate:r.pool*(scores[i]/total),delta:num(m.estimatedPayout)?r.pool*(scores[i]/total)-m.estimatedPayout:null}))};
   }
-  function comparison(rows,ids,metric){
-    if(!metricKeys.includes(metric)||!Array.isArray(ids)||ids.length>100||new Set(ids).size!==ids.length||ids.some(v=>!id(v)))throw Error("Invalid comparison");
+  function comparison(rows,ids,metric,version){
+    if(![...metricKeys,...RESPECT_FIELDS].includes(metric)||!Array.isArray(ids)||ids.length>100||new Set(ids).size!==ids.length||ids.some(v=>!id(v)))throw Error("Invalid comparison");
     const selected=ids.map(v=>rows.find(m=>m.id===v));
     if(selected.some(v=>!v))throw Error("Member outside report");
-    const observed=rows.filter(m=>num(m.metrics?.[metric]));
-    const mean=observed.length?observed.reduce((s,m)=>s+m.metrics[metric],0)/observed.length:null;
-    return {metric,reference:"Faction report mean; descriptive, not a performance judgment",mean,observedCount:observed.length,rows:(selected.length?selected:rows).map(m=>({id:m.id,name:label(m.name),value:money(m.metrics?.[metric]),difference:mean!==null&&num(m.metrics?.[metric])?m.metrics[metric]-mean:null}))};
+    const value=m=>RESPECT_FIELDS.includes(metric)?projectRespect(version,m.metrics)[metric]:money(m.metrics?.[metric]);
+    const observed=rows.map(value).filter(num);
+    const mean=observed.length?observed.reduce((s,v)=>s+v,0)/observed.length:null;
+    return {metric,reference:"Faction report mean; descriptive, not a performance judgment",mean,observedCount:observed.length,rows:(selected.length?selected:rows).map(m=>({id:m.id,name:label(m.name),value:value(m),difference:mean!==null&&num(value(m))?value(m)-mean:null}))};
   }
   async function view(ctx,scope,request={}){
     if(!ctx||!id(ctx.actualTornId)||!validScope(scope))throw Error("Invalid trusted context");
@@ -76,15 +78,15 @@ function createRealWarWorkspace({authorize, loadReport, loadHistory, loadOwnBala
     if(tab==="dashboard"||tab==="payouts"){
       // Explicitly approved member transparency projection, never a raw sheet.
       if(!await allowed("reports.view_transparency",r))throw Error("Transparency projection unavailable");
-      return {...base,summary:{totalHits:money(r.totalHits),payoutPool:money(r.pool)},members:rows.map(publicMember)};
+      return {...base,summary:{totalHits:money(r.totalHits),payoutPool:money(r.pool)},members:rows.map(m=>({...publicMember(m),respect:projectRespect(r.respectBreakdownVersion,m.metrics)}))};
     }
-    if(tab==="final-payouts")return {...base,members:rows.map(detail)};
+    if(tab==="final-payouts")return {...base,members:rows.map(m=>({...detail(m),respect:projectRespect(r.respectBreakdownVersion,m.metrics)}))};
     if(tab==="expenses")return {...base,expenses:(Array.isArray(r.expenses)?r.expenses:[]).slice(0,500).map(e=>({category:label(e.category),amount:money(e.amount)}))};
     if(tab==="raw-data"){
       if(!Array.isArray(r.attacks)||r.attacks.length>500)throw Error("Bounded raw page unavailable");
-      return {...base,nextCursor:label(r.nextCursor),attacks:r.attacks.map(a=>({id:label(a.id),startedAt:label(a.startedAt),endedAt:label(a.endedAt),attacker:label(a.attacker),defender:label(a.defender),result:label(a.result),respect:money(a.respect),chainBonus:money(a.chainBonus)}))};
+      return {...base,nextCursor:label(r.nextCursor),attacks:r.attacks.map(a=>({id:label(a.id),startedAt:label(a.startedAt),endedAt:label(a.endedAt),attacker:label(a.attacker),defender:label(a.defender),result:label(a.result),respect:money(a.respect),chainBonus:money(a.chainBonus),respectBreakdown:projectRespect(r.respectBreakdownVersion,a.respectBreakdown)}))};
     }
-    if(tab==="participation")return {...base,comparison:comparison(rows,request.memberIds||[],request.metric||"warHits")};
+    if(tab==="participation")return {...base,comparison:comparison(rows,request.memberIds||[],request.metric||"warHits",r.respectBreakdownVersion)};
     if(tab==="simulation")return {...base,simulation:simulation(r,rows,request.weights||{})};
     // Criteria read-only candidate: no save, publish, payment or Sheet effects.
     return {...base,criteria:Object.fromEntries(Object.entries(r.weights||{}).filter(([k,v])=>metricKeys.includes(k)&&num(v))),editingEnabled:false};

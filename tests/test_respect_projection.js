@@ -1,0 +1,32 @@
+"use strict";
+const assert=require("node:assert/strict");
+const {projectRespect}=require("../railway-api/respectProjection");
+const {createRealWarWorkspace}=require("../railway-api/realWarWorkspace");
+const {renderRealWarWorkspace}=require("../railway-api/realWarWorkspaceView");
+const {createWarResearch}=require("../railway-api/warResearch");
+async function run(){
+ const scope={environmentId:"test",familyId:"fam",guildId:"1",factionId:"2",registryRevision:"r1"};
+ const ctx={actualTornId:"10"};
+ const metrics={rawRespect:70,bonusRespect:20,milestoneRespect:20,grossRespect:110,warHits:4};
+ const report={scope,id:"w1",revision:"r1",kind:"current",published:true,completeness:"complete",freshness:"fresh",pool:100,weights:{warHits:1},respectBreakdownVersion:"chain-scale-v2",members:[{id:"10",name:"A",metrics,estimatedPayout:100}],attacks:[]};
+ const make=r=>createRealWarWorkspace({authorize:async()=>true,loadReport:async()=>r,loadHistory:async()=>[],loadOwnBalance:async()=>null});
+ assert.equal(projectRespect("chain-scale-v2",metrics).bonusRespect,20);
+ assert.equal(projectRespect("old",metrics).bonusRespect,null);
+ assert.equal(projectRespect("chain-scale-v2",{...metrics,grossRespect:999}).bonusRespect,null);
+ const current=await make(report).view(ctx,scope);
+ assert.equal(current.members[0].respect.rawRespect,70);
+ assert.ok(renderRealWarWorkspace(current).includes("Ordinary bonus"));
+ const compare=await make(report).view(ctx,scope,{tab:"participation",metric:"bonusRespect"});
+ assert.equal(compare.comparison.mean,20);
+ const old=await make({...report,respectBreakdownVersion:undefined}).view(ctx,scope);
+ assert.equal(old.members[0].respect.bonusRespect,null);
+ assert.ok(renderRealWarWorkspace(old).includes("Unavailable"));
+ const hist={...report,kind:"historical",endedAt:"2026-12-01T00:00:00Z",rosterCompleteness:"complete"};
+ const research=createWarResearch({authorize:async()=>true,loadReports:async()=>[hist,{...hist,id:"w2",respectBreakdownVersion:undefined}],loadOpponents:async()=>[]});
+ const result=await research.compare(ctx,scope,{reportIds:["w1","w2"],groups:[{key:"a",memberIds:["10"]}],metric:"bonusRespect"});
+ assert.equal(result.rows[0].total,20);
+ assert.equal(result.rows[0].missing,1);
+ await assert.rejects(()=>make(report).view(ctx,scope,{tab:"simulation",weights:{bonusRespect:1}}));
+ console.log("11 scoped respect projection assertions passed");
+}
+run().catch(e=>{console.error(e);process.exitCode=1});
