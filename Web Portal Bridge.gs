@@ -357,6 +357,7 @@ function buildWarLiveSnapshot_() {
       outcome: dash ? String(labelValue_(dash, "Outcome (Result)", "") || "") : ""
     },
     respect_breakdown_version: "chain-scale-v2",
+    respect_breakdown_coverage: "unavailable",
     totals: {
       attacks_logged: 0,
       successful_hits: 0,
@@ -380,7 +381,10 @@ function buildWarLiveSnapshot_() {
     bounties: payoutWebWarLiveBounties_(currentWarId)
   };
 
-  if (!rd || rd.getLastRow() < 2) return snapshot;
+  if (!rd || rd.getLastRow() < 2) {
+    for (const field of ["unscaled_respect","bonus_respect","milestone_respect"]) snapshot.totals[field] = null;
+    return snapshot;
+  }
 
   const data = rd.getDataRange().getValues();
   const hm = headerMapFromRow_(data[0]);
@@ -403,6 +407,7 @@ function buildWarLiveSnapshot_() {
 
   const members = {};
   const pendingInterrupts = {};
+  const uncertainMembers = new Set();
 
   function memberFor(id, name) {
     if (!members[id]) {
@@ -439,7 +444,7 @@ function buildWarLiveSnapshot_() {
     const result = resultText.toLowerCase();
     const respectParts = payoutRespectBreakdown_(
       row[respectCol],
-      cBonusCol >= 0 ? row[cBonusCol] : 1
+      cBonusCol >= 0 ? row[cBonusCol] : null
     );
     const respect = respectParts.rawRespect;
     const cBonus = respectParts.chainBonus;
@@ -472,6 +477,7 @@ function buildWarLiveSnapshot_() {
     if (successfulHit) {
       m.successful_hits++;
       snapshot.totals.successful_hits++;
+      if (!respectParts.splitKnown) uncertainMembers.add(aId);
       m.raw_respect += respect;
       m.base_respect += baseRespect;
       snapshot.totals.raw_respect += respect;
@@ -537,15 +543,20 @@ function buildWarLiveSnapshot_() {
       result: resultText,
       raw_respect: respect,
       base_respect: baseRespect,
-      unscaled_respect: respectParts.unscaledRespect,
-      bonus_respect: respectParts.bonusRespect,
-      milestone_respect: respectParts.milestoneRespect,
+      unscaled_respect: respectParts.splitKnown ? respectParts.unscaledRespect : null,
+      bonus_respect: respectParts.splitKnown ? respectParts.bonusRespect : null,
+      milestone_respect: respectParts.splitKnown ? respectParts.milestoneRespect : null,
       chain_bonus: cBonus,
       retaliation: retaliation,
       overseas: overseas
     });
   }
 
+  snapshot.respect_breakdown_coverage = uncertainMembers.size ? "partial_loaded_rows" : "loaded_rows_only";
+  for (const field of ["unscaled_respect","bonus_respect","milestone_respect"]) {
+    if (uncertainMembers.size) snapshot.totals[field] = null;
+    for (const id of uncertainMembers) members[id][field] = null;
+  }
   snapshot.members = Object.keys(members).map(k => members[k])
     .sort((a, b) => {
       if (b.war_hits !== a.war_hits) return b.war_hits - a.war_hits;

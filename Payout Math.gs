@@ -2,7 +2,9 @@
 function payoutRespectBreakdown_(rawRespect, chainBonus) {
   let raw = Number(rawRespect);
   if (!Number.isFinite(raw)) raw = 0;
+  const supplied = typeof chainBonus === "number" || (typeof chainBonus === "string" && chainBonus.trim() !== "");
   let multiplier = Number(chainBonus);
+  const observedMultiplier = supplied && Number.isFinite(multiplier) && multiplier > 0;
   if (!Number.isFinite(multiplier) || multiplier <= 0) multiplier = 1;
   const milestone = [10,20,40,80,160,320,640,1280,2560,5120,10240,20480,40960].includes(multiplier) && raw > 0;
   const milestoneRespect = milestone ? raw : 0;
@@ -19,6 +21,9 @@ function payoutRespectBreakdown_(rawRespect, chainBonus) {
     unscaledRespect,
     bonusRespect: Math.max(0, ordinaryRespect - unscaledRespect),
     milestoneRespect,
-    isMilestone: milestone
+    isMilestone: milestone,
+    // Unknown or inconsistent observations must not be certified as a split.
+    splitKnown: raw === 0 || (raw > 0 && observedMultiplier &&
+      (milestone ? Math.abs(raw - multiplier) < 1e-6 : multiplier >= 1 && multiplier <= 2))
   };
 }

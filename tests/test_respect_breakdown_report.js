@@ -1,0 +1,12 @@
+const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm");
+const ctx=vm.createContext({headerMapFromRow_:h=>Object.fromEntries(h.map((v,i)=>[v,i])),headerIndex_:(h,n,req)=>{for(const k of Array.isArray(n)?n:[n])if(Object.hasOwn(h,k))return h[k];if(req)throw Error("header");return -1}});
+vm.runInContext(fs.readFileSync("Payout Math.gs","utf8")+"\n"+fs.readFileSync("Respect Breakdown.gs","utf8"),ctx);
+const f=ctx.buildRespectBreakdownRows_;
+const h=["Attack ID","Attacker ID","Attacker Name","Attacker Faction","Respect","Chain Bonus"];
+const rows=[h,[1,10,"Same",40664,10,2],[2,10,"Same",40664,20,20],[3,11,"Same",40664,7.5,1.5],[4,12,"Foreign",999,10,1],[1,10,"Same",40664,10,2]];
+const result=f(rows,"40664");
+assert.equal(result.rows.length,2);assert.equal(JSON.stringify(result.total),JSON.stringify(["","Faction total",10,7.5,20,17.5,37.5,"Loaded rows only"]));
+assert.equal(f([...rows,[1,10,"Same",40664,11,2]],"40664").total[6],"Unavailable");
+assert.equal(f([...rows,[5,11,"Same",40664,4,null]],"40664").total[2],"Unavailable");
+assert.equal(f([h],"40664").total,null);
+console.log("Loaded respect report: five assertions passed");

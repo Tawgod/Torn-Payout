@@ -92,8 +92,9 @@ function refreshAwards() {
   let energyMap = new Map();
   let bestRespectHit = [];
 
-  if (rd && rd.getLastRow() > 1) {
-    const data = rd.getDataRange().getValues();
+  const loadedRespectRows = rd && rd.getLastRow() > 1 ? rd.getDataRange().getValues() : [];
+  if (loadedRespectRows.length > 1) {
+    const data = loadedRespectRows;
     const hm = headerMapFromRow_(data[0] || []);
     const aFacCol = headerIndex_(hm, ["Attacker Faction", "Attacker Faction ID"], true);
     const aNameCol = headerIndex_(hm, "Attacker Name", true);
@@ -118,8 +119,10 @@ function refreshAwards() {
       energyMap.set(name, (energyMap.get(name) || 0) + 25);
       adjustedRespectMap.set(name, (adjustedRespectMap.get(name) || 0) + adjustedRespect);
       if (!respectParts.isMilestone) adjustedHitCountMap.set(name, (adjustedHitCountMap.get(name) || 0) + 1);
-      rawRespectMap.set(name, (rawRespectMap.get(name) || 0) + respectParts.unscaledRespect);
-      ordinaryBonusMap.set(name, (ordinaryBonusMap.get(name) || 0) + respectParts.bonusRespect);
+      if (respectParts.splitKnown) {
+        rawRespectMap.set(name, (rawRespectMap.get(name) || 0) + respectParts.unscaledRespect);
+        ordinaryBonusMap.set(name, (ordinaryBonusMap.get(name) || 0) + respectParts.bonusRespect);
+      }
       if (respectParts.isMilestone) bonusHits.push([name, respectParts.milestoneRespect]);
       if (ret > 1) retalMap.set(name, (retalMap.get(name) || 0) + 1);
       if (overseas > 1) overseasMap.set(name, (overseasMap.get(name) || 0) + 1);
@@ -158,4 +161,5 @@ function refreshAwards() {
   writeAwardBlock_(awards, 32, 13, "Ordinary Bonus Respect", fromMap(ordinaryBonusMap).filter(r=>r[1]>0), "#,##0.00");
 
   awards.autoResizeRows(1, Math.min(awards.getMaxRows(), Math.max(60, 34 + bonusHits.length)));
+  refreshRespectBreakdown_(ss, loadedRespectRows, myFactionId);
 }
