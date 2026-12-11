@@ -2,7 +2,7 @@
 const PAYOUT_TEST_BOOK="1Joj-Pc5kHqpx1Uqxu_v0xsx7hGqt5kuwJ_blNxqxooI";
 const PAYOUT_TEST_READY="ROB TEST FACTION SWITCH V1";
 const PAYOUT_TEST_FACTIONS=Object.freeze({ironsides:{id:"40664",name:"Ironsides",legacyDataId:"1bej0H7TAtC88geS_u1y8mZw3uq-kM7-91E03MZHaTds"},resolute:{id:"46442",name:"The Resolute",legacyDataId:"1kfsedYzh7OQh1QpyYQs8KA8VTan-PfKYmjCpFkRq6yY"}});
-const PAYOUT_TEST_TABS=["Dashboard","Payouts","Roster","RD","Bounties","Final Payout","Official War Report","Official Chain Report","War Archive","History","RD Manual","Awards","Respect Breakdown","Payout Reconciliation","Bonus","Adjustments","Outside Hits"];
+const PAYOUT_TEST_TABS=["Dashboard","Payouts","Roster","RD","Bounties","Final Payout","Official War Report","Official Chain Report","War Archive","History","RD Manual","Awards","Respect Breakdown","Payout Reconciliation","Web Payout Preview","Bonus","Adjustments","Outside Hits"];
 let payoutTestInternalSwitch_=false;
 let payoutTestLockDepth_=0;
 function withTestWorkspaceLock_(fn){
@@ -154,7 +154,7 @@ function initializeTestFaction_(ctx,key,roster){
   invalidateTestRd_(ctx);props.deleteProperty(TEST_WORKSPACE_MODE);
   for(const name of PAYOUT_TEST_TABS){
     const sh=ss.getSheetByName(name);if(!sh)continue;
-    if(["Dashboard","Payouts","Official War Report","Official Chain Report","Awards","Respect Breakdown","Payout Reconciliation"].includes(name)){sh.getDataRange().breakApart();sh.clearContents();}
+    if(["Dashboard","Payouts","Official War Report","Official Chain Report","Awards","Respect Breakdown","Payout Reconciliation","Web Payout Preview"].includes(name)){sh.getDataRange().breakApart();sh.clearContents();}
     else if(sh.getLastRow()>1)sh.getRange(2,1,sh.getLastRow()-1,sh.getLastColumn()).clearContent();
   }
   cfg.getRange("B4:B6").clearContent();cfg.getRange("B2").setValue(testFactionSpec_(key).legacyDataId);cfg.getRange("B7").setValue(Number(testFactionSpec_(key).id));props.setProperty("ARCHIVE_FACTION_KEY",key);

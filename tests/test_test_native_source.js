@@ -1,0 +1,10 @@
+const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm");
+const ctx=vm.createContext({});vm.runInContext(fs.readFileSync("TEST Native Source.gs","utf8"),ctx);
+const p=[[],["Member ID","Name","","Payout",...Array(15).fill(""),"Total Points","",""],["1","=danger","",100,...Array(15).fill(0),2,null,null]];
+const data={schema:"rob-payout-comparison-v1",factionId:"40664",warId:"",chainIds:["10"],provenance:"Native web TEST preview — not approved",payouts:p,finalPayout:[["Member ID","","","","","Total Final Payout ($)"],["1","A",100,5,-1,104]]};
+const out=ctx.testPreviewValues_(data,"40664");assert.equal(out[1][1],"'=danger");assert.equal(out[1][6],104);
+assert.throws(()=>ctx.testPreviewValues_(data,"46442"),/matching/);
+assert.throws(()=>ctx.testPreviewValues_({...data,warId:"=bad"},"40664"),/Invalid/);
+assert.throws(()=>ctx.testPreviewValues_({...data,chainIds:["=bad"]},"40664"),/Invalid/);
+assert.throws(()=>ctx.testPreviewValues_({...data,finalPayout:[data.finalPayout[0],["1","A",100,5,-1,105]]},"40664"),/Inconsistent/);
+console.log("6 TEST web preview scope and value checks passed");

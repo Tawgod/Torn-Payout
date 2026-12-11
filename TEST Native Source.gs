@@ -57,6 +57,9 @@ function exportTestNativeSource(){
 }
 function testPreviewValues_(data,factionId){
   if(!data||data.schema!=="rob-payout-comparison-v1"||String(data.factionId)!==String(factionId)||data.provenance!=="Native web TEST preview — not approved")throw Error("Expected matching native web TEST preview.");
+  if(data.warId)testNativeId_(data.warId);
+  if(!Array.isArray(data.chainIds)||!data.chainIds.length||data.chainIds.length>100)throw Error("Missing chain identity.");
+  data.chainIds.forEach(testNativeId_);
   const p=data.payouts,f=data.finalPayout;
   if(!Array.isArray(p)||p.length<3||p.length>500||!Array.isArray(f)||f.length!==p.length-1)throw Error("Invalid preview dimensions.");
   if(p[1][0]!=="Member ID"||p[1][3]!=="Payout"||p[1][19]!=="Total Points"||f[0][0]!=="Member ID"||f[0][5]!=="Total Final Payout ($)")throw Error("Unexpected preview headers.");
@@ -76,10 +79,11 @@ function importWebPreview(raw){
   return withTestWorkspaceLock_(()=>{
     const ctx=requireTestFactionContext_();if(typeof raw!=="string"||raw.length>2000000)throw Error("Invalid preview payload.");
     const data=JSON.parse(raw),values=testPreviewValues_(data,ctx.spec.id),name="Web Payout Preview",marker="ROB TEST web preview — NOT APPROVED";
+    const pool=testNativeNumber_(data.pool,"pool");if(pool<0)throw Error("Invalid pool.");
     let sh=ctx.ss.getSheetByName(name);
-    if(sh&&sh.getRange("A1").getValue()!==marker)throw Error("Existing sheet is not a recognized TEST preview; left untouched.");
+    if(sh&&sh.getLastRow()>0&&sh.getRange("A1").getValue()!==marker)throw Error("Existing sheet is not a recognized TEST preview; left untouched.");
     if(!sh)sh=ctx.ss.insertSheet(name);
-    const rows=[[marker,"","","","","","",""],["Faction",ctx.spec.name,"War ID",String(data.warId||""),"Chain IDs",String((data.chainIds||[]).join(",")),"Net pool",testNativeNumber_(data.pool,"pool")],...values];
+    const rows=[[marker,"","","","","","",""],["Faction",ctx.spec.name,"War ID",String(data.warId||""),"Chain IDs",String((data.chainIds||[]).join(",")),"Net pool",pool],...values];
     if(sh.getMaxRows()<rows.length)sh.insertRowsAfter(sh.getMaxRows(),rows.length-sh.getMaxRows());
     sh.getRange(1,1,Math.max(sh.getLastRow(),rows.length),8).clearContent();
     sh.getRange(1,1,rows.length,8).setValues(rows);
