@@ -1,6 +1,6 @@
 function buildFinalPayoutTab() {return withTestWorkspaceLock_(()=>buildFinalPayoutTabTestImpl_());}
 function buildFinalPayoutTabTestImpl_() {
-  requireTestFactionContext_();
+  assertTestCalculationReady_();
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const payoutSheet = ss.getSheetByName(SETTINGS.payoutSheet);
   const bountySheet = ss.getSheetByName(SETTINGS.bountySheet);

@@ -3,7 +3,8 @@
 // ==========================================
 function fetchOfficialReports() {return withTestWorkspaceLock_(()=>fetchOfficialReportsTestImpl_());}
 function fetchOfficialReportsTestImpl_() {
-  requireTestFactionContext_();
+  const ctx=requireTestFactionContext_();assertTestWorkingMode_(ctx);
+  ctx.props.deleteProperty(TEST_OFFICIAL_RECEIPT);
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const dashSheet = ss.getSheetByName(SETTINGS.dashboardSheet);
   const configSheet = ss.getSheetByName(SETTINGS.configSheet);
@@ -56,6 +57,7 @@ function fetchOfficialReportsTestImpl_() {
 
   const chainIds=[...new Set(rawChainId.split(",").map(id=>id.trim()).filter(Boolean))];
   if((warId&&!/^\d+$/.test(warId))||chainIds.some(id=>!/^\d+$/.test(id)))throw Error("Invalid official report ID.");
+  testReadPayoutWindow_(dashSheet);
   const verifiedWar=warId?assertTestWarReport_(tornApiRequest_("torn",warId,"rankedwarreport"),rawConfigFactionId):null;
   const verifiedChains=new Map();
   for(const id of chainIds)verifiedChains.set(id,assertTestChainReport_(tornApiRequest_("torn",id,"chainreport"),rawConfigFactionId));
@@ -72,6 +74,9 @@ function fetchOfficialReportsTestImpl_() {
     }
   }
   
+  for(const [name,selected] of [["Official War Report",warId],["Official Chain Report",chainIds.length]]){
+    const sh=ss.getSheetByName(name);if(sh&&!selected)sh.clearContents();
+  }
   // --- CACHE VALUATION ---
   let itemValueMap = {};
   try {
@@ -402,16 +407,20 @@ function fetchOfficialReportsTestImpl_() {
   setVal("total attacks logged", finalChainHits);
   setVal("total respect generated", finalChainRespect);
   
-  if (typeof refreshDashboard === "function") { refreshDashboard(); }
-  SpreadsheetApp.getUi().alert("✅ Official Reports Fetched, Raw Attack Data Pulled & Dashboard Refreshed!");
+  const receipt=testCurrentRdReceipt_(ctx);
+  if(!receipt)throw Error("Attack import receipt missing; calculation blocked.");
+  ctx.props.setProperty(TEST_OFFICIAL_RECEIPT,JSON.stringify({importId:receipt.importId,...testReportSelection_(dashSheet)}));
+  refreshDashboardTestImpl_(verifiedWar);
+  ss.toast("Official reports and selected attack window refreshed. Coverage not certified.","TEST payout",5);
 }
 
 // ==========================================
 // DASHBOARD ENGINE (Smart Auto-Fill)
 // ==========================================
 function refreshDashboard() {return withTestWorkspaceLock_(()=>refreshDashboardTestImpl_());}
-function refreshDashboardTestImpl_() {
-  requireTestFactionContext_();
+function refreshDashboardTestImpl_(verifiedWar) {
+  const ctx=requireTestFactionContext_();
+  if(ctx.props.getProperty(TEST_WORKSPACE_MODE)==="archive"){ctx.ss.toast("Viewing archived payout; live refresh skipped.","TEST payout",5);return;}
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const dashSheet = ss.getSheetByName(SETTINGS.dashboardSheet);
   const configSheet = ss.getSheetByName(SETTINGS.configSheet);
@@ -461,7 +470,7 @@ function refreshDashboardTestImpl_() {
   // 1. UPDATE ACTIVE WAR DATA
   try {
     if (manualWarId) {
-      let json = tornApiRequest_("torn", manualWarId, "rankedwarreport");
+      let json = assertTestWarReport_(verifiedWar||tornApiRequest_("torn",manualWarId,"rankedwarreport"),myFactionId);
 
       if (json.rankedwarreport && json.rankedwarreport.factions) {
         let factions = json.rankedwarreport.factions;
@@ -499,6 +508,7 @@ function refreshDashboardTestImpl_() {
       }
     } else {
       let json = tornApiRequest_("faction", "", "basic");
+      if(testFactionCleanId_(json.ID??json.id??json.faction_id)!==myFactionId)throw Error("Railway faction identity mismatch.");
 
       if (json.ranked_wars && Object.keys(json.ranked_wars).length > 0) {
         let activeWarId = Object.keys(json.ranked_wars)[0];
@@ -525,11 +535,13 @@ function refreshDashboardTestImpl_() {
     }
   } catch (e) {}
 
+  const receipt=testCurrentRdReceipt_(ctx),official=testParseProperty_(ctx.props,TEST_OFFICIAL_RECEIPT);
+  if(!receipt){dashSheet.getRange("C16:C19").clearContent();ss.toast("Attack window must be imported before refreshing attack summaries.","TEST payout",5);return;}
   // 2. CHAIN INSIGHTS: Pull directly from Official Chain Report Tab first
   let oChainSheet = ss.getSheetByName("Official Chain Report");
   let chainInsightsSet = false;
 
-  if (oChainSheet && oChainSheet.getLastRow() >= 6) {
+  if (official&&official.importId===receipt.importId&&oChainSheet && oChainSheet.getLastRow() >= 6) {
     let b3 = oChainSheet.getRange("B3").getDisplayValue().trim();
     let b4 = oChainSheet.getRange("B4").getDisplayValue().trim();
     let b5 = oChainSheet.getRange("B5").getValue();

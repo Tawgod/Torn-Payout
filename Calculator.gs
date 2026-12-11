@@ -3,7 +3,7 @@
 // ==========================================
 function runPayoutMath() {return withTestWorkspaceLock_(()=>runPayoutMathTestImpl_());}
 function runPayoutMathTestImpl_() {
-  requireTestFactionContext_();
+  assertTestCalculationReady_();
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const ui = SpreadsheetApp.getUi();
 
