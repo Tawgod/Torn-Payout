@@ -65,7 +65,12 @@ function onOpen() {
       .addItem("TEST: Clear Current Payout Snapshot", "clearCurrentArchiveSnapshotForTest");
   }
 
+  const factionMenu=ui.createMenu("TEST faction")
+    .addItem("Apply selected faction","applySelectedTestFaction")
+    .addItem("Verify both Railway connections","verifyBothTestFactionConnections")
+    .addItem("Recover interrupted switch","recoverTestFactionSwitch");
   ui.createMenu("⚔️ Faction Tools")
+    .addSubMenu(factionMenu)
     .addItem("1. Refresh Current War Data", "refreshDashboard")
     .addItem("2. Select Official Reports", "showOfficialReportPicker")
     .addSubMenu(bountiesMenu)
@@ -80,4 +85,5 @@ function onOpen() {
     .addSubMenu(setupMenu)
     .addSubMenu(legacyMenu)
     .addToUi();
+  try { ensureTestFactionSelector_(requireTestWorkbook_()); } catch (_e) {}
 }

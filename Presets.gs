@@ -32,6 +32,7 @@ function getPresetConfig_() {
 }
 
 function applySelectedPayoutPreset() {
+  requireTestFactionContext_();
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const dash = ss.getSheetByName((typeof SETTINGS !== "undefined" && SETTINGS.dashboardSheet) ? SETTINGS.dashboardSheet : "Dashboard");
   const payouts = ss.getSheetByName((typeof SETTINGS !== "undefined" && SETTINGS.payoutSheet) ? SETTINGS.payoutSheet : "Payouts");
@@ -100,6 +101,7 @@ function onEditPayoutPreset_(e) {
 }
 
 function onEdit(e) {
+  if (handleTestFactionEdit_(e)) return;
   if (typeof handlePayoutRespectDisplayEdit_ === "function" && handlePayoutRespectDisplayEdit_(e)) return;
   if (typeof handleDashboardSyncEdit_ === "function") handleDashboardSyncEdit_(e);
   if (typeof handlePushSettingsEdit_ === "function") handlePushSettingsEdit_(e);

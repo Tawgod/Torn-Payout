@@ -1,4 +1,5 @@
 function buildFinalPayoutTab() {
+  requireTestFactionContext_();
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const payoutSheet = ss.getSheetByName(SETTINGS.payoutSheet);
   const bountySheet = ss.getSheetByName(SETTINGS.bountySheet);

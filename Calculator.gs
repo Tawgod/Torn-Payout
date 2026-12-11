@@ -2,6 +2,7 @@
 // PAYOUT MATH (Live Weights + Static Headers)
 // ==========================================
 function runPayoutMath() {
+  requireTestFactionContext_();
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const ui = SpreadsheetApp.getUi();
 

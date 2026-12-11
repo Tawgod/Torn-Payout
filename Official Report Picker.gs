@@ -4,6 +4,7 @@
 // ==========================================
 
 function showOfficialReportPicker() {
+  requireTestFactionContext_();
   const html = HtmlService.createHtmlOutput(`
 <!doctype html>
 <html>
@@ -107,6 +108,7 @@ function applySelection(){
   google.script.run.withSuccessHandler(msg=>{document.getElementById("status").textContent=msg;setTimeout(()=>google.script.host.close(),500);})
     .withFailureHandler(err=>{btn.disabled=false;loadFail(err);})
     .applyOfficialReportSelection({
+      factionId:DATA.factionId,
       war:war,
       chains:chains,
       startBoundary:document.getElementById("startBoundary").value,
@@ -121,6 +123,7 @@ google.script.run.withSuccessHandler(render).withFailureHandler(loadFail).getRec
 }
 
 function getRecentOfficialReportOptions() {
+  requireTestFactionContext_();
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const cfgSheet = ss.getSheetByName(SETTINGS.configSheet);
   const factionId = cfgSheet ? String(cfgSheet.getRange(SETTINGS.factionIdCell || "B7").getValue()).replace(/,/g, "").trim() : "";
@@ -150,7 +153,7 @@ function getRecentOfficialReportOptions() {
     .sort((a,b) => (b.end || b.start || 0) - (a.end || a.start || 0))
     .slice(0, 30);
 
-  return {wars:wars, chains:chains};
+  return {factionId,wars:wars, chains:chains};
 }
 
 function normalizeRecentReportList_(src, kind) {
@@ -205,7 +208,9 @@ function reportUnix_(v) {
 }
 
 function applyOfficialReportSelection(selection) {
+  const ctx=requireTestFactionContext_();
   selection = selection || {};
+  if(String(selection.factionId||"")!==ctx.spec.id)throw Error("Faction changed while report picker was open. Reopen it.");
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const dash = ss.getSheetByName(SETTINGS.dashboardSheet);
   if (!dash) throw new Error("Dashboard sheet not found.");

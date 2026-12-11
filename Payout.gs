@@ -1,4 +1,5 @@
 function buildPayoutTab() {
+  requireTestFactionContext_();
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const rosterSheet = ss.getSheetByName(SETTINGS.rosterSheet);
   const dashboardName = SETTINGS.dashboardSheet;

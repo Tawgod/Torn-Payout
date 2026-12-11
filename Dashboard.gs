@@ -2,6 +2,7 @@
 // 3. OFFICIAL TORN REPORT FETCHER (MULTI-CHAIN)
 // ==========================================
 function fetchOfficialReports() {
+  requireTestFactionContext_();
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const dashSheet = ss.getSheetByName(SETTINGS.dashboardSheet);
   const configSheet = ss.getSheetByName(SETTINGS.configSheet);
@@ -408,6 +409,7 @@ function fetchOfficialReports() {
 // DASHBOARD ENGINE (Smart Auto-Fill)
 // ==========================================
 function refreshDashboard() {
+  requireTestFactionContext_();
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const dashSheet = ss.getSheetByName(SETTINGS.dashboardSheet);
   const configSheet = ss.getSheetByName(SETTINGS.configSheet);
@@ -592,7 +594,8 @@ function refreshDashboard() {
 // ==========================================
 // DASHBOARD BUILDER (MASTER 1:1 VISUAL REPLICA)
 // ==========================================
-function buildDashboard() {
+function buildDashboard(silentMode) {
+  requireTestFactionContext_();
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const sheetName = (typeof SETTINGS !== "undefined" && SETTINGS.dashboardSheet) ? SETTINGS.dashboardSheet : "Dashboard";
   let dashSheet = ss.getSheetByName(sheetName);
@@ -845,7 +848,8 @@ function buildDashboard() {
     buildAwardsSheet();
   }
   
-  if (typeof SpreadsheetApp !== "undefined" && SpreadsheetApp.getUi) {
+  ensureTestFactionSelector_(ss);
+  if (!silentMode && typeof SpreadsheetApp !== "undefined" && SpreadsheetApp.getUi) {
     SpreadsheetApp.getUi().alert("✅ Dashboard rebuilt and Awards tab refreshed.");
   }
 }
