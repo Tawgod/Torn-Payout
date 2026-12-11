@@ -17,6 +17,7 @@ function onOpen() {
   const reviewMenu = ui.createMenu("✅ Review & Payment Checks")
     .addItem("Run Payout Auditor", "runPayoutAudit")
     .addItem("Refresh Awards", "refreshAwards")
+    .addItem("Refresh Respect Display (local only)", "refreshPayoutRespectDisplay")
     .addSeparator()
     .addItem("Check Payout Reconciliation", "buildPayoutReconciliationReport");
 

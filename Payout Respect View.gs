@@ -1,30 +1,30 @@
-// Presentation only: weighted E:Q and Total Points T never move.
+// Presentation only: weighted E:S and Total Points T never move.
 const PAYOUT_RESPECT_VIEW = Object.freeze({
   marker:"Respect details (display only)", rawHeader:"Raw respect (before chain)",
-  bonusHeader:"Ordinary bonus respect", rawCol:18, bonusCol:19,
+  bonusHeader:"Ordinary bonus respect", rawCol:21, bonusCol:22,
   dashboardMarker:"RESPECT SUMMARY — LOADED ATTACKS", checkboxLabel:"Show bonus on Payouts",
   checkbox:"C27"
 });
 function payoutRespectColumnsOwned_(sheet) {
-  if(!sheet||sheet.getMaxColumns()<19)return false;
-  const v=sheet.getRange(1,18,2,2).getValues(),cfg=PAYOUT_RESPECT_VIEW;
+  if(!sheet||sheet.getMaxColumns()<22)return false;
+  const v=sheet.getRange(1,21,2,2).getValues(),cfg=PAYOUT_RESPECT_VIEW;
   return v[0][0]===cfg.marker&&v[1][0]===cfg.rawHeader&&v[1][1]===cfg.bonusHeader;
 }
 function ensurePayoutRespectColumns_(sheet) {
-  if(!sheet||sheet.getMaxColumns()<20)return false;
+  if(!sheet||sheet.getMaxColumns()<22)return false;
   const cfg=PAYOUT_RESPECT_VIEW;
   if(!payoutRespectColumnsOwned_(sheet)){
-    const range=sheet.getRange(1,18,Math.max(2,sheet.getLastRow()),2);
+    const range=sheet.getRange(1,21,Math.max(2,sheet.getLastRow()),2);
     if(range.getValues().some(row=>row.some(v=>v!==""&&v!==null))||
        range.getFormulas().some(row=>row.some(Boolean)))return false;
-    sheet.getRange("R1:S2").setValues([[cfg.marker,""],[cfg.rawHeader,cfg.bonusHeader]]);
-    sheet.getRange("R2:S2").setBackground("#d9e7f4").setFontWeight("bold").setWrap(true);
-    sheet.getRange("R1").setNote("Display only. Use Dashboard → Show bonus on Payouts. Values appear only when loaded respect reconciles to Net Respect; payment weights stay in E:Q.");
-    sheet.getRange("S2").setNote("Ordinary chain scaling only; milestone awards are in the Dashboard and Awards.");
-    sheet.setColumnWidth(18,155);sheet.setColumnWidth(19,145);
-    sheet.hideColumns(19);
+    sheet.getRange("U1:V2").setValues([[cfg.marker,""],[cfg.rawHeader,cfg.bonusHeader]]);
+    sheet.getRange("U2:V2").setBackground("#d9e7f4").setFontWeight("bold").setWrap(true);
+    sheet.getRange("U1").setNote("Display only. Use Dashboard → Show bonus on Payouts. Values appear only when loaded respect reconciles to Net Respect; payment weights stay in E:S.");
+    sheet.getRange("V2").setNote("Ordinary chain scaling only; milestone awards are in the Dashboard and Awards.");
+    sheet.setColumnWidth(21,155);sheet.setColumnWidth(22,145);
+    sheet.hideColumns(22);
   }
-  sheet.showColumns(18);
+  sheet.showColumns(21);
   return true;
 }
 function payoutRespectDashboardOwned_(sheet){
@@ -49,7 +49,7 @@ function syncPayoutRespectVisibility_(ss){
   const dash=ss.getSheetByName(SETTINGS.dashboardSheet),payout=ss.getSheetByName(SETTINGS.payoutSheet);
   if(!payoutRespectColumnsOwned_(payout))return false;
   const show=payoutRespectDashboardOwned_(dash)&&dash.getRange(PAYOUT_RESPECT_VIEW.checkbox).getValue()===true;
-  if(show)payout.showColumns(19);else payout.hideColumns(19);
+  if(show)payout.showColumns(22);else payout.hideColumns(22);
   return true;
 }
 function handlePayoutRespectDisplayEdit_(e){
@@ -86,7 +86,7 @@ function refreshPayoutRespectPresentation_(ss,payout,report){
   const n=payout.getLastRow()-2;
   if(n>0){
     const rows=payout.getRange(3,1,n,12).getValues();
-    payout.getRange(3,18,n,2).setValues(payoutRespectDisplayRows_(rows,report)).setNumberFormat("#,##0.00");
+    payout.getRange(3,21,n,2).setValues(payoutRespectDisplayRows_(rows,report)).setNumberFormat("#,##0.00");
   }
   refreshRespectSummaryDashboard_(ss,report);
   syncPayoutRespectVisibility_(ss);
@@ -100,8 +100,8 @@ function resetPayoutRespectPresentation_(ss,{preserveArchivedValues=false}={}){
       dash.getRange(PAYOUT_RESPECT_VIEW.checkbox).setValue(false);
     }
     if(payoutRespectColumnsOwned_(payout)){
-      if(!preserveArchivedValues&&payout.getLastRow()>2)payout.getRange(3,18,payout.getLastRow()-2,2).clearContent();
-      payout.hideColumns(19);
+      if(!preserveArchivedValues&&payout.getLastRow()>2)payout.getRange(3,21,payout.getLastRow()-2,2).clearContent();
+      payout.hideColumns(22);
     }
     const report=ss.getSheetByName("Respect Breakdown");
     if(report&&report.getRange("A1").getValue()==="ROB respect breakdown — generated report v2"){
@@ -109,4 +109,19 @@ function resetPayoutRespectPresentation_(ss,{preserveArchivedValues=false}={}){
       report.getRange("A2:D2").setValues([["Unavailable — no current verified report","","",""]]);
     }
   }catch(_e){ss.toast("Could not reset derived respect presentation; review the report before reuse.","Respect reporting",5);}
+}
+
+// Explicit local-only menu action: does not rebuild Payouts, fetch Torn,
+// publish reports, change weights or initiate payments.
+function refreshPayoutRespectDisplay(){
+  const ss=SpreadsheetApp.getActiveSpreadsheet();
+  const payout=ss.getSheetByName(SETTINGS.payoutSheet),rd=ss.getSheetByName(SETTINGS.rdSheet||"RD");
+  const cfg=ss.getSheetByName(SETTINGS.configSheet);
+  if(!payout||!cfg)throw Error("Payouts and Config required");
+  const faction=String(cfg.getRange(SETTINGS.factionIdCell||"B7").getValue()).replace(/,/g,"").trim();
+  const data=rd&&rd.getLastRow()>1?rd.getDataRange().getValues():[];
+  const report=buildRespectBreakdownRows_(data,faction);
+  if(!refreshPayoutRespectPresentation_(ss,payout,report))throw Error("Respect display columns occupied; left unchanged");
+  refreshRespectBreakdown_(ss,data,faction);
+  ss.toast("Respect display refreshed. Existing payout amounts unchanged.","Respect reporting",5);
 }

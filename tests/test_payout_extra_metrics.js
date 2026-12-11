@@ -1,0 +1,15 @@
+const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm");
+const ctx=vm.createContext({});
+vm.runInContext(fs.readFileSync("Payout Extra Metrics.gs","utf8"),ctx);
+const w=ctx.payoutPushWindows_([["12:00","2026-12-10",10],["12:05","2026-12-10",10],["99:00","2026-12-10",10]]);
+assert.equal(w.length,2);
+const hit={respect:5,warlord:1.2,dFac:"9",time:Date.parse("2026-12-10T12:06:00Z")};
+assert.equal(JSON.stringify(ctx.payoutExtraHitMetrics_(hit,"9",w)),JSON.stringify({warlord:1,push:1}));
+assert.equal(ctx.payoutExtraHitMetrics_(hit,"8",w).push,0);
+assert.equal(ctx.payoutExtraHitMetrics_({...hit,respect:0},"9",w).warlord,0);
+const payout=fs.readFileSync("Payout.gs","utf8");
+assert.ok(payout.includes('t1, t2, t3, "Warlord Hits", "Pushes"'));
+assert.ok(payout.includes('$E$1:$S$1'));
+const view=fs.readFileSync("Payout Respect View.gs","utf8");
+assert.ok(view.includes('rawCol:21, bonusCol:22'));
+console.log("7 legacy layout and extra metric checks passed");

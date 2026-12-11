@@ -49,16 +49,19 @@ function runPayoutMath() {
   const lastPayoutRow = Math.max(3, payoutSheet.getLastRow());
   const existingIds = payoutSheet.getRange(3, 1, lastPayoutRow - 2, 1).getValues().flat().map(id => cleanId(id));
   
-  // Clear E through Q (13 columns)
-  payoutSheet.getRange(3, 5, lastPayoutRow - 2, 13).clearContent();
+  // Retain the existing 15-metric layout. Do not repurpose R/S.
+  const extraHeaders=payoutSheet.getRange("R2:S2").getDisplayValues()[0];
+  const hasExtraMetrics=extraHeaders[0]==="Warlord Hits"&&extraHeaders[1]==="Pushes";
+  if(!hasExtraMetrics&&extraHeaders.some(Boolean))throw Error("Unrecognized R/S metrics; no calculation performed");
+  payoutSheet.getRange(3, 5, lastPayoutRow - 2, hasExtraMetrics?15:13).clearContent();
   let stats = {};
   let respectDisplayReport = null;
   try {
-    if (payoutRespectColumnsOwned_(payoutSheet) && lastPayoutRow > 2) payoutSheet.getRange(3,18,lastPayoutRow-2,2).clearContent();
+    if (payoutRespectColumnsOwned_(payoutSheet) && lastPayoutRow > 2) payoutSheet.getRange(3,21,lastPayoutRow-2,2).clearContent();
   } catch (_e) { ss.toast("Optional respect detail could not be cleared; verify its freshness.","Respect reporting",5); }
 
   const initStats = (name) => ({ 
-    name: name, wh: 0, wa: 0, wl: 0, wi: 0, ch: 0, cs: 0, ret: 0, res: 0, abr: 0, ws: 0, t0: 0, t1: 0, t2: 0 
+    name: name, wh: 0, wa: 0, wl: 0, wi: 0, ch: 0, cs: 0, ret: 0, res: 0, abr: 0, ws: 0, t0: 0, t1: 0, t2: 0, wlh: 0, ph: 0 
   });
 
   // --- 3. EXCLUSIVELY LOAD OFFICIAL BASELINE TOTALS ---
@@ -146,6 +149,7 @@ function runPayoutMath() {
     const retCol = headerIndex_(rdHeaders, "Retaliation", false);
     const cBonusCol = headerIndex_(rdHeaders, "Chain Bonus", false);
     const overseasCol = headerIndex_(rdHeaders, "Overseas", false);
+    const warlordCol = headerIndex_(rdHeaders, ["Warlord Bonus","Warlord"], false);
 
     let rdEvents = [];
 
@@ -163,7 +167,8 @@ function runPayoutMath() {
         respect: payoutRespectBreakdown_(rdData[i][resCol], cBonusCol >= 0 ? rdData[i][cBonusCol] : 1).rawRespect,
         retMult: retCol >= 0 ? (parseFloat(rdData[i][retCol]) || 1) : 1,
         cBonus: payoutRespectBreakdown_(rdData[i][resCol], cBonusCol >= 0 ? rdData[i][cBonusCol] : 1).chainBonus,
-        overseasMult: overseasCol >= 0 ? (parseFloat(rdData[i][overseasCol]) || 1) : 1
+        overseasMult: overseasCol >= 0 ? (parseFloat(rdData[i][overseasCol]) || 1) : 1,
+        warlord: warlordCol >= 0 ? (parseFloat(rdData[i][warlordCol]) || 1) : 1
       });
     }
 
@@ -345,7 +350,11 @@ function runPayoutMath() {
     
     let lastHitTime = null;
 
+    const pushWindows=payoutPushWindows_(readPushSettingsFromDashboard_(dashSheet));
     for (let hit of validHitsForSaves) {
+      const extra=payoutExtraHitMetrics_(hit,targetFactionId,pushWindows);
+      stats[hit.aId].wlh+=extra.warlord;
+      stats[hit.aId].ph+=extra.push;
       if (lastHitTime !== null) {
         let gap = (hit.time - lastHitTime) / 1000;
         if (gap <= 300 && stats[hit.aId]) {
@@ -431,10 +440,10 @@ function runPayoutMath() {
   // --- 6. OUTPUT & "LEFT FACTION" INJECTION (Now 13 Columns E through Q) ---
   const output = existingIds.map(id => {
     let s = stats[id] || initStats(id);
-    return [s.wh, s.wa, s.wl, s.wi, s.ch, s.cs, s.ret, s.res, s.abr, s.ws, s.t0, s.t1, s.t2];
+    return [s.wh, s.wa, s.wl, s.wi, s.ch, s.cs, s.ret, s.res, s.abr, s.ws, s.t0, s.t1, s.t2,...(hasExtraMetrics?[s.wlh,s.ph]:[])];
   });
 
-  if (output.length > 0) payoutSheet.getRange(3, 5, output.length, 13).setValues(output);
+  if (output.length > 0) payoutSheet.getRange(3, 5, output.length, hasExtraMetrics?15:13).setValues(output);
   
   let missingPlayers = [];
   let missingStats = [];
@@ -442,7 +451,7 @@ function runPayoutMath() {
   for (let id in stats) {
     if (!existingIds.includes(id) && id !== "" && id !== "API ERROR:") {
       missingPlayers.push([id, `${stats[id].name} (Left Faction)`]);
-      missingStats.push([stats[id].wh, stats[id].wa, stats[id].wl, stats[id].wi, stats[id].ch, stats[id].cs, stats[id].ret, stats[id].res, stats[id].abr, stats[id].ws, stats[id].t0, stats[id].t1, stats[id].t2]);
+      missingStats.push([stats[id].wh, stats[id].wa, stats[id].wl, stats[id].wi, stats[id].ch, stats[id].cs, stats[id].ret, stats[id].res, stats[id].abr, stats[id].ws, stats[id].t0, stats[id].t1, stats[id].t2,...(hasExtraMetrics?[stats[id].wlh,stats[id].ph]:[])]);
     }
   }
 
@@ -452,14 +461,14 @@ function runPayoutMath() {
     let targetRow = payoutSheet.getLastRow() + 1;
 
     payoutSheet.getRange(targetRow, 1, missingPlayers.length, 2).setValues(missingPlayers);
-    payoutSheet.getRange(targetRow, 5, missingStats.length, 13).setValues(missingStats);
-    payoutSheet.getRange(targetRow, 1, missingPlayers.length, 17).setBackground("#fce8e6").setFontStyle("italic");
+    payoutSheet.getRange(targetRow, 5, missingStats.length, hasExtraMetrics?15:13).setValues(missingStats);
+    payoutSheet.getRange(targetRow, 1, missingPlayers.length, hasExtraMetrics?19:17).setBackground("#fce8e6").setFontStyle("italic");
 
     if (payoutSheet.getLastRow() >= 3) {
       let r1c1Formulas = payoutSheet.getRange(3, 1, 1, maxCols).getFormulasR1C1()[0];
       for (let c = 0; c < maxCols; c++) {
         // Exclude Name, ID, and Raw Data Columns (E through Q, which are indices 4 to 16)
-        let isRawDataCol = (c === 0 || c === 1 || (c >= 4 && c <= 16));
+        let isRawDataCol = (c === 0 || c === 1 || (c >= 4 && c <= (hasExtraMetrics?18:16)));
         if (!isRawDataCol && r1c1Formulas[c] !== "") {
           let newFormulaBlock = [];
           for (let r = 0; r < missingPlayers.length; r++) newFormulaBlock.push([r1c1Formulas[c]]);

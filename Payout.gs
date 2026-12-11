@@ -48,7 +48,7 @@ function buildPayoutTab() {
     "War Hits", "War Assists", "War Losses", "War Interruptions", 
     "Outside / Chain Hits", "Chain Saves", "Retaliations", 
     "Net Respect", "War Abroad Hits", "War Score",
-    t1, t2, t3
+    t1, t2, t3, "Warlord Hits", "Pushes"
   ];
 
   // 2. PRESERVE EXISTING WEIGHTS (Safely)
@@ -58,13 +58,14 @@ function buildPayoutTab() {
       let weights = payoutSheet.getRange(1, 5, 1, metricsList.length).getValues()[0];
       for (let i = 0; i < metricsList.length; i++) {
         let w = weights[i];
-        savedWeights.push((w !== "" && w !== undefined && !isNaN(w)) ? w : 1.0);
+        savedWeights.push((w !== "" && w !== undefined && !isNaN(w)) ? w : (i>=13?0:1.0));
       }
     } catch(e) {}
   }
 
   if (savedWeights.length === 0 || savedWeights.length !== metricsList.length) {
     savedWeights = new Array(metricsList.length).fill(1.0);
+    savedWeights[13]=0; savedWeights[14]=0; // do not invent new monetary weights
   }
 
   // 3. GET ACTIVE ROSTER
@@ -122,7 +123,7 @@ function buildPayoutTab() {
   }
 
   // 5. HEADER & INPUT FORMATTING (Expanded to Column Q / 17 columns)
-  payoutSheet.getRange(2, 1, 1, 17).setBackground("#274e13").setFontColor("white").setFontWeight("bold").setHorizontalAlignment("center");
+  payoutSheet.getRange(2, 1, 1, 19).setBackground("#274e13").setFontColor("white").setFontWeight("bold").setHorizontalAlignment("center");
   payoutSheet.getRange(2, 20).setBackground("#274e13").setFontColor("white"); 
   
   payoutSheet.getRange(1, 5, 1, metricsList.length)
@@ -139,7 +140,7 @@ function buildPayoutTab() {
     for (let r = 0; r < activeMembers.length; r++) {
       let rowNum = r + 3;
       
-      let scoreFormula = `=IFERROR(SUMPRODUCT($E$1:$Q$1, E${rowNum}:Q${rowNum}), 0)`;
+      let scoreFormula = `=IFERROR(SUMPRODUCT($E$1:$S$1, E${rowNum}:S${rowNum}), 0)`;
       let contribFormula = `=IFERROR(IF(SUM($T$3:$T$500)>0, T${rowNum} / SUM($T$3:$T$500), 0), 0)`;
       let payoutFormula = `=IFERROR(IF(C${rowNum}>0, C${rowNum} * '${dashboardName}'!$I$13, 0), 0)`;
       
@@ -150,14 +151,14 @@ function buildPayoutTab() {
       let bgColor = (r % 2 === 0) ? "#ffffff" : "#f1f3f4"; 
       let moneyColor = (r % 2 === 0) ? "#e6f4ea" : "#ceead6"; 
       
-      payoutSheet.getRange(rowNum, 1, 1, 17).setBackground(bgColor).setHorizontalAlignment("center");
+      payoutSheet.getRange(rowNum, 1, 1, 19).setBackground(bgColor).setHorizontalAlignment("center");
       payoutSheet.getRange(rowNum, 1, 1, 2).setHorizontalAlignment("left"); 
       payoutSheet.getRange(rowNum, 4).setBackground(moneyColor).setFontWeight("bold"); 
     }
     
-    payoutSheet.getRange(2, 1, activeMembers.length + 1, 17).setBorder(true, true, true, true, true, true, "#cccccc", SpreadsheetApp.BorderStyle.SOLID);
+    payoutSheet.getRange(2, 1, activeMembers.length + 1, 19).setBorder(true, true, true, true, true, true, "#cccccc", SpreadsheetApp.BorderStyle.SOLID);
 
-    payoutSheet.getRange(3, 5, activeMembers.length, 13).setNumberFormat('#,##0'); 
+    payoutSheet.getRange(3, 5, activeMembers.length, 15).setNumberFormat('#,##0'); 
     payoutSheet.getRange(3, 12, activeMembers.length, 1).setNumberFormat('#,##0.00'); // Net Respect
     payoutSheet.getRange(3, 14, activeMembers.length, 1).setNumberFormat('#,##0.00'); // War Score
   }
@@ -167,7 +168,7 @@ function buildPayoutTab() {
   payoutSheet.setColumnWidth(3, 115); 
   payoutSheet.setColumnWidth(4, 130); 
   
-  for (let c = 5; c <= 17; c++) { payoutSheet.setColumnWidth(c, 115); }
+  for (let c = 5; c <= 19; c++) { payoutSheet.setColumnWidth(c, 115); }
   payoutSheet.setColumnWidth(8, 140); 
   payoutSheet.setColumnWidth(9, 150); 
   payoutSheet.setColumnWidth(13, 130); 
