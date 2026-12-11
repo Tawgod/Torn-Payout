@@ -1,7 +1,8 @@
 // ==========================================
 // 3. OFFICIAL TORN REPORT FETCHER (MULTI-CHAIN)
 // ==========================================
-function fetchOfficialReports() {
+function fetchOfficialReports() {return withTestWorkspaceLock_(()=>fetchOfficialReportsTestImpl_());}
+function fetchOfficialReportsTestImpl_() {
   requireTestFactionContext_();
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const dashSheet = ss.getSheetByName(SETTINGS.dashboardSheet);
@@ -53,6 +54,12 @@ function fetchOfficialReports() {
     return;
   }
 
+  const chainIds=[...new Set(rawChainId.split(",").map(id=>id.trim()).filter(Boolean))];
+  if((warId&&!/^\d+$/.test(warId))||chainIds.some(id=>!/^\d+$/.test(id)))throw Error("Invalid official report ID.");
+  const verifiedWar=warId?assertTestWarReport_(tornApiRequest_("torn",warId,"rankedwarreport"),rawConfigFactionId):null;
+  const verifiedChains=new Map();
+  for(const id of chainIds)verifiedChains.set(id,assertTestChainReport_(tornApiRequest_("torn",id,"chainreport"),rawConfigFactionId));
+
   // Refresh RD first so official chain respect can be cleaned exactly once
   // against the current selected payout window, including on a fresh sheet.
   if (typeof importWarData === "function") {
@@ -79,7 +86,7 @@ function fetchOfficialReports() {
   // --- OFFICIAL WAR REPORT ---
   if (warId) {
     ss.toast("Fetching War Report...", "System", 3);
-    let json = tornApiRequest_("torn", warId, "rankedwarreport");
+    let json = verifiedWar;
     
     let warSheetName = "Official War Report";
     let warSheet = ss.getSheetByName(warSheetName);
@@ -106,12 +113,7 @@ function fetchOfficialReports() {
       let facKeys = Object.keys(rw.factions || {});
       let myFacIdStr = rawConfigFactionId;
       
-      if (facKeys.length > 0 && (!myFacIdStr || !facKeys.includes(myFacIdStr))) {
-        let dashEnemyId = findVal("enemy faction id").toString().trim();
-        for (let f of facKeys) {
-          if (f !== dashEnemyId) { myFacIdStr = f; break; }
-        }
-      }
+      if(!facKeys.includes(myFacIdStr))throw Error("Selected war is outside the TEST faction.");
 
       let outcomeStr = "Ongoing";
       let warEnded = (rw.war && rw.war.end && rw.war.end > 0);
@@ -220,7 +222,6 @@ function fetchOfficialReports() {
   }
   
   // --- OFFICIAL CHAIN REPORT & RD TAB EXTRACTION ---
-  let chainIds = rawChainId.split(',').map(id => id.trim()).filter(id => id !== "");
   let usedOfficialChain = false;
 
   let finalChainStart = "N/A";
@@ -246,7 +247,7 @@ function fetchOfficialReports() {
     for (let i = 0; i < chainIds.length; i++) {
       let chainId = chainIds[i];
       try {
-        let json = tornApiRequest_("torn", chainId, "chainreport");
+        let json = verifiedChains.get(chainId);
         
         if (json.chainreport) {
           let cr = json.chainreport;
@@ -408,7 +409,8 @@ function fetchOfficialReports() {
 // ==========================================
 // DASHBOARD ENGINE (Smart Auto-Fill)
 // ==========================================
-function refreshDashboard() {
+function refreshDashboard() {return withTestWorkspaceLock_(()=>refreshDashboardTestImpl_());}
+function refreshDashboardTestImpl_() {
   requireTestFactionContext_();
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const dashSheet = ss.getSheetByName(SETTINGS.dashboardSheet);
@@ -594,7 +596,8 @@ function refreshDashboard() {
 // ==========================================
 // DASHBOARD BUILDER (MASTER 1:1 VISUAL REPLICA)
 // ==========================================
-function buildDashboard(silentMode) {
+function buildDashboard(silentMode) {return withTestWorkspaceLock_(()=>buildDashboardTestImpl_(silentMode));}
+function buildDashboardTestImpl_(silentMode) {
   requireTestFactionContext_();
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const sheetName = (typeof SETTINGS !== "undefined" && SETTINGS.dashboardSheet) ? SETTINGS.dashboardSheet : "Dashboard";

@@ -384,7 +384,8 @@ function resetAfterDatabaseArchive_() {
   if (typeof buildDashboard === "function") buildDashboard();
 }
 
-function refreshWarArchiveIndex() {
+function refreshWarArchiveIndex() {return withTestWorkspaceLock_(()=>refreshWarArchiveIndexTestImpl_());}
+function refreshWarArchiveIndexTestImpl_() {
   requireTestFactionContext_();
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   let sheet = ss.getSheetByName("War Archive");
@@ -578,8 +579,10 @@ function loadArchivedWarById_(warId) {
   }
 }
 
-function restoreArchivedWar_(archive) {
-  requireTestFactionContext_();
+function restoreArchivedWar_(archive) {return withTestWorkspaceLock_(()=>restoreArchivedWar_TestImpl_(archive));}
+function restoreArchivedWar_TestImpl_(archive) {
+  const ctx=requireTestFactionContext_();
+  if(!archive||String(archive.faction_key||"")!==ctx.key)throw Error("Archived report faction mismatch.");
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const dashSheet = ss.getSheetByName(SETTINGS.dashboardSheet);
   let payoutSheet = ss.getSheetByName(SETTINGS.payoutSheet);

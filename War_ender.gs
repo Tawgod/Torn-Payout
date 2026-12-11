@@ -1,4 +1,5 @@
-function checkWarEnd() {
+function checkWarEnd() {return withTestWorkspaceLock_(()=>checkWarEndTestImpl_());}
+function checkWarEndTestImpl_() {
   requireTestFactionContext_();
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const dashSheet = ss.getSheetByName(SETTINGS.dashboardSheet);
@@ -24,7 +25,7 @@ function checkWarEnd() {
   
   let myFactionId;
   try {
-    myFactionId = tornApiRequest_("user", "", "profile").faction.faction_id.toString();
+    myFactionId = requireTestFactionContext_().spec.id;
   } catch(e) { return; }
 
   const winnerId = warData.war.winner.toString();

@@ -101,6 +101,7 @@ function doGet(e) {
 function doPost(e) {
   const lock=LockService.getScriptLock();
   if(!lock.tryLock(10000))return payoutWebJson_({ok:false,error:"TEST workspace busy"});
+  payoutTestLockDepth_++;
   try {
     const raw = e && e.postData ? e.postData.contents : "";
     const request = JSON.parse(raw || "{}");
@@ -110,7 +111,7 @@ function doPost(e) {
     return payoutWebJson_({ ok: true, result: result });
   } catch (err) {
     return payoutWebJson_({ ok: false, error: String(err && err.message ? err.message : err) });
-  } finally { lock.releaseLock(); }
+  } finally { payoutTestLockDepth_--;lock.releaseLock(); }
 }
 
 function payoutWebDispatch_(action, payload) {

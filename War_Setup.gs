@@ -1,4 +1,5 @@
-function fetchActiveWarDetails() {
+function fetchActiveWarDetails() {return withTestWorkspaceLock_(()=>fetchActiveWarDetailsTestImpl_());}
+function fetchActiveWarDetailsTestImpl_() {
   requireTestFactionContext_();
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const dashSheet = ss.getSheetByName(SETTINGS.dashboardSheet);
@@ -7,15 +8,7 @@ function fetchActiveWarDetails() {
     return;
   }
 
-  let myFactionId;
-  try {
-    const userRes = tornApiRequest_("user", "", "profile");
-    if (userRes.error) throw new Error(userRes.error.error);
-    myFactionId = userRes.faction.faction_id.toString();
-  } catch (e) {
-    ss.toast("Error: Could not retrieve your Faction ID.", "System", 5);
-    return;
-  }
+  const myFactionId=requireTestFactionContext_().spec.id;
 
   let factionRes;
   try {
@@ -25,6 +18,7 @@ function fetchActiveWarDetails() {
     return;
   }
 
+  if (testFactionCleanId_(factionRes.ID??factionRes.id??factionRes.faction_id)!==myFactionId)throw Error("Railway faction identity mismatch.");
   if (factionRes.error) {
     ss.toast(`Torn API Error: ${factionRes.error.error}`, "System", 5);
     return;

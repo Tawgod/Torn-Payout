@@ -108,6 +108,7 @@ function loadWarDataFromRobWarehouse_(factionId, startUnixMs, endUnixMs) {
       const detail = body && body.error ? String(body.error) : "Invalid warehouse response";
       throw new Error("ROB attack warehouse request failed: " + detail);
     }
+    if(typeof isPayoutTestWorkbook_==="function"&&isPayoutTestWorkbook_()&&String(body.faction_id)!==faction)throw Error("Warehouse response faction mismatch.");
     if (body.source !== "rob_shared_attack_warehouse") {
       throw new Error("ROB attack warehouse returned an unexpected source identifier.");
     }

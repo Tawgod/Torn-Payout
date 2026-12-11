@@ -1,7 +1,8 @@
 // ==========================================
 // PAYOUT MATH (Live Weights + Static Headers)
 // ==========================================
-function runPayoutMath() {
+function runPayoutMath() {return withTestWorkspaceLock_(()=>runPayoutMathTestImpl_());}
+function runPayoutMathTestImpl_() {
   requireTestFactionContext_();
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const ui = SpreadsheetApp.getUi();
@@ -500,7 +501,7 @@ function runPayoutMath() {
     // ==========================================
     let formulaRange = payoutSheet.getRange(3, 1, finalLastRow - 2, maxCols);
     let formulas = formulaRange.getFormulas();
-    let hasChanges = false;
+    const changedFormulas=[];
     
     for (let r = 0; r < formulas.length; r++) {
       for (let c = 0; c < formulas[r].length; c++) {
@@ -521,16 +522,13 @@ function runPayoutMath() {
           f = f.replace(jRegexStart, `=${newMath}`);
 
           if (f !== orig) {
-            formulas[r][c] = f;
-            hasChanges = true;
+            changedFormulas.push([r+3,c+1,f]);
           }
         }
       }
     }
     
-    if (hasChanges) {
-      formulaRange.setFormulas(formulas);
-    }
+    for(const [r,c,f] of changedFormulas)payoutSheet.getRange(r,c).setFormula(f);
   }
 
   // Visually disable J1 so it stops causing confusion
