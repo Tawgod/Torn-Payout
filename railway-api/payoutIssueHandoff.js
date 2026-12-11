@@ -2,8 +2,9 @@
 // Manual handoff only. No automatic transfer, batch issue, retry or new ledger.
 // Adapters must be trusted server implementations of existing Security/Banking
 // contracts. This module is deliberately not mounted on legacy portal tokens.
-function createManualPayoutHandoff({authorize,loadApprovedSnapshot,loadAudit,claimHandoff}){
-  if(![authorize,loadApprovedSnapshot,loadAudit,claimHandoff].every(f=>typeof f==="function"))throw Error("Trusted issuance adapters required");
+const {auditCompletedPayout}=require("./completedPayoutAudit");
+function createManualPayoutHandoff({authorize,loadApprovedSnapshot,loadAuditInputs,claimHandoff}){
+  if(![authorize,loadApprovedSnapshot,loadAuditInputs,claimHandoff].every(f=>typeof f==="function"))throw Error("Trusted issuance adapters required");
   const id=v=>typeof v==="string"&&/^[1-9][0-9]*$/.test(v);
   const same=(a,b)=>a&&b&&["environmentId","familyId","guildId","factionId","registryRevision"].every(k=>a[k]===b[k]);
   async function open(ctx,scope,ref,memberId){
@@ -15,12 +16,15 @@ function createManualPayoutHandoff({authorize,loadApprovedSnapshot,loadAudit,cla
     if(rows.length!==1)throw Error("Member not in approved report");
     const m=rows[0];
     if(!m.obligationId||!Number.isSafeInteger(m.expectedAmount)||m.expectedAmount<=0)throw Error("No payable obligation");
-    const audit=await loadAudit(scope,ref);
-    if(!same(audit?.scope,scope)||audit.reportId!==ref.id||audit.reportRevision!==ref.revision||audit.coverageComplete!==true||audit.allocationComplete!==true||audit.issues?.length!==0||!audit.evidenceRevision||!audit.allocationRevision)throw Error("Payment evidence incomplete");
+    const inputs=await loadAuditInputs(scope,ref);
+    if(!same(inputs?.scope,scope)||inputs.allocations?.completeness!=="complete")throw Error("Payment evidence incomplete");
+    if(snap.report.factionId!==scope.factionId||snap.report.environmentId!==scope.environmentId)throw Error("Approved report mismatch");
+    const audit=auditCompletedPayout({report:snap.report,evidence:inputs.evidence,allocations:inputs.allocations});
+    if(audit.coverageComplete!==true||audit.issues.length!==0)throw Error("Payment evidence incomplete");
     const matches=audit.rows.filter(r=>r.memberId===memberId);
     if(matches.length!==1)throw Error("Payment evidence missing");
     const row=matches[0];
-    if(row.status!=="unpaid"||row.expectedAmount!==m.expectedAmount||row.verifiedAmount!==0||!Array.isArray(row.candidateIds)||row.candidateIds.length!==0)throw Error("Payment already made, ambiguous or partially settled; reconcile first");
+    if(row.status!=="unpaid"||row.expectedAmount!==m.expectedAmount||row.obligationId!==m.obligationId||row.verifiedAmount!==0||!Array.isArray(row.candidateIds)||row.candidateIds.length!==0)throw Error("Payment already made, ambiguous or partially settled; reconcile first");
     if(await authorize(ctx,scope,"reports.issue",ref)!==true)throw Error("Forbidden");
     // Atomic existing-obligation claim must check current approval, evidence
     // revisions, actor authority, no prior/unknown handoff and scope. A claim
