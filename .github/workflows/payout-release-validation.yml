@@ -1,0 +1,25 @@
+name: Consolidated Payout release - offline validation
+on:
+  push:
+    branches: [integration/payout-release-20261210]
+    paths: ["*.gs", "railway-api/**", "tests/**", ".github/workflows/payout-release-validation.yml"]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check Apps Script syntax
+        run: |
+          node -e 'const fs=require("fs");for(const f of fs.readdirSync(".").filter(x=>x.endsWith(".gs"))){new Function(fs.readFileSync(f,"utf8"));console.log(f)}'
+          node --check railway-api/server.js
+      - name: Run independent offline contract fixtures
+        run: |
+          for t in tests/test_milestone_respect_reconciliation.js tests/test_respect_breakdown_report.js tests/test_payout_respect_view.js tests/test_respect_projection.js tests/test_rob_attack_warehouse.js tests/test_rob_warehouse_proxy.js tests/test_real_war_workspace.js tests/test_real_war_workspace_view.js tests/test_war_research.js tests/test_completed_payout_audit.js tests/test_final_payout_audit_snapshot.js tests/test_real_war_operations.js tests/test_real_war_integrated_audit.js; do
+            echo "=== $t ==="
+            node "$t" || exit 1
+          done
