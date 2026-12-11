@@ -2,6 +2,7 @@
 // 1. TEST ARCHIVE 
 // ==========================================
 function testArchiveOnly() {
+  blockTestExternalWrite_();
   const ui = SpreadsheetApp.getUi();
   const response = ui.alert(
     "🧪 TEST ARCHIVE", 
@@ -120,6 +121,7 @@ function testArchiveOnly() {
 // 2. ARCHIVE & SMART RESET (PRODUCTION)
 // ==========================================
 function archiveAndResetWar() {
+  blockTestExternalWrite_();
   const ui = SpreadsheetApp.getUi();
   const response = ui.alert(
     "⚠️ WARNING: FACTORY RESET", 
@@ -287,6 +289,7 @@ function archiveAndResetWar() {
 // 🧹 CLEAN SWEEP (RESET WITHOUT ARCHIVING)
 // ==========================================
 function cleanSweep() {
+  requireTestFactionContext_();
   const ui = SpreadsheetApp.getUi();
   const response = ui.alert(
     "🧹 CLEAN SWEEP (RESET SHEET)", 

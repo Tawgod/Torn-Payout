@@ -6,6 +6,7 @@
 // be restored from the War Archive index.
 
 function migrateLegacyPublicOnlyWarsToDatabase() {
+  blockTestExternalWrite_();
   const ui = SpreadsheetApp.getUi();
   const answer = ui.alert(
     "Migrate Public-Only Payout Tabs",

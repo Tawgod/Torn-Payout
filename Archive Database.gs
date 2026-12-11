@@ -5,6 +5,7 @@
 // need to live in visible spreadsheet cells.
 
 function configureArchiveDatabase() {
+  blockTestExternalWrite_();
   const ui = SpreadsheetApp.getUi();
   const props = PropertiesService.getDocumentProperties();
 
@@ -110,11 +111,11 @@ function testRailwayTornConnection() {
 }
 
 function getArchiveDatabaseConfig_() {
-  const props = PropertiesService.getDocumentProperties();
+  const {props,key} = requireTestFactionContext_();
   const cfg = {
     url: (props.getProperty("ARCHIVE_API_URL") || "").replace(/\/+$/, ""),
     token: props.getProperty("ARCHIVE_API_TOKEN") || "",
-    factionKey: props.getProperty("ARCHIVE_FACTION_KEY") || ""
+    factionKey: key
   };
 
   if (!cfg.url || !cfg.token || !cfg.factionKey) {
@@ -125,7 +126,9 @@ function getArchiveDatabaseConfig_() {
 
 function archiveApiRequest_(path, options) {
   const cfg = getArchiveDatabaseConfig_();
-  const params = options || {};
+  const params = Object.assign({},options || {});
+  testReadPath_(path,params.method,cfg.factionKey);
+  params.followRedirects = false;
   params.muteHttpExceptions = true;
   params.headers = Object.assign({}, params.headers || {}, {
     Authorization: "Bearer " + cfg.token
@@ -203,6 +206,7 @@ function serializeSheetValue_(value) {
 }
 
 function archiveCurrentWarToDatabase_() {
+  blockTestExternalWrite_();
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const dashSheet = ss.getSheetByName(SETTINGS.dashboardSheet);
   const payoutSheet = ss.getSheetByName(SETTINGS.payoutSheet);
@@ -293,6 +297,7 @@ function archiveCurrentWarToDatabase() {
 }
 
 function archiveAndResetWarDatabase() {
+  blockTestExternalWrite_();
   const ui = SpreadsheetApp.getUi();
   const answer = ui.alert(
     "⚠️ ARCHIVE TO DATABASE & RESET",
@@ -380,6 +385,7 @@ function resetAfterDatabaseArchive_() {
 }
 
 function refreshWarArchiveIndex() {
+  requireTestFactionContext_();
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   let sheet = ss.getSheetByName("War Archive");
   if (!sheet) sheet = ss.insertSheet("War Archive");
@@ -573,6 +579,7 @@ function loadArchivedWarById_(warId) {
 }
 
 function restoreArchivedWar_(archive) {
+  requireTestFactionContext_();
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const dashSheet = ss.getSheetByName(SETTINGS.dashboardSheet);
   let payoutSheet = ss.getSheetByName(SETTINGS.payoutSheet);
@@ -658,6 +665,7 @@ function extractSpreadsheetId_(raw) {
 }
 
 function migrateLegacyGoogleArchivesToDatabase() {
+  blockTestExternalWrite_();
   const ui = SpreadsheetApp.getUi();
   const answer = ui.alert(
     "Migrate Legacy Google Archives",

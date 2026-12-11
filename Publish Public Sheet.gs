@@ -2,6 +2,7 @@
 // PUBLISH PAYOUT TO PUBLIC SHEET
 // ==========================================
 function publishPayoutToPublic() {
+  blockTestExternalWrite_();
   const ui = SpreadsheetApp.getUi();
   const response = ui.alert(
     "📢 PUBLISH TO PUBLIC SHEET", 

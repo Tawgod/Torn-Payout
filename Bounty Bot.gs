@@ -1,4 +1,5 @@
 function configureBountyBotBridge() {
+  blockTestExternalWrite_();
   const ui = SpreadsheetApp.getUi();
   const props = PropertiesService.getDocumentProperties();
 
@@ -70,6 +71,7 @@ function parseDashboardUtc_(value, allowBlank) {
 }
 
 function triggerCurrentWarBountyScan() {
+  blockTestExternalWrite_();
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const dash = ss.getSheetByName(SETTINGS.dashboardSheet);
   const config = ss.getSheetByName(SETTINGS.configSheet);

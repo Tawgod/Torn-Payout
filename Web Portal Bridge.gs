@@ -37,7 +37,6 @@ function payoutWebBridgeConfig_() {
       docProps.getProperty("ARCHIVE_API_TOKEN") ||
       "",
     factionKey: (
-      scriptProps.getProperty("ARCHIVE_FACTION_KEY") ||
       docProps.getProperty("ARCHIVE_FACTION_KEY") ||
       ""
     ).trim().toLowerCase()
@@ -60,6 +59,7 @@ function payoutWebBridgeSignature_(secret, canonical) {
 }
 
 function payoutWebBridgeVerify_(request) {
+  requireTestFactionContext_();
   const cfg = payoutWebBridgeConfig_();
   if (!cfg.secret) throw new Error("PAYOUT_WEB_BRIDGE_SECRET is not configured.");
   if (!request || !request.sig) throw new Error("Missing bridge signature.");
@@ -99,6 +99,8 @@ function doGet(e) {
 }
 
 function doPost(e) {
+  const lock=LockService.getScriptLock();
+  if(!lock.tryLock(10000))return payoutWebJson_({ok:false,error:"TEST workspace busy"});
   try {
     const raw = e && e.postData ? e.postData.contents : "";
     const request = JSON.parse(raw || "{}");
@@ -108,7 +110,7 @@ function doPost(e) {
     return payoutWebJson_({ ok: true, result: result });
   } catch (err) {
     return payoutWebJson_({ ok: false, error: String(err && err.message ? err.message : err) });
-  }
+  } finally { lock.releaseLock(); }
 }
 
 function payoutWebDispatch_(action, payload) {

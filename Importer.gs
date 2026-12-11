@@ -2,6 +2,7 @@
 // 1. MASTER IMPORTER (Timezone-Safe + Duplicate Shield)
 // ==========================================
 function importWarData(silentMode) {
+  requireTestFactionContext_();
   silentMode = silentMode === true;
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const configSheet = ss.getSheetByName(SETTINGS.configSheet);

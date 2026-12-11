@@ -142,6 +142,7 @@ function recordWarBountyExportFailure_(cfg, item, errorText) {
 }
 
 function syncEligibleWarBountiesFromRailway() {
+  blockTestExternalWrite_();
   const lock = LockService.getDocumentLock();
   if (!lock.tryLock(5000)) return { ok: false, busy: true };
 
@@ -303,6 +304,7 @@ function showWarBountyPayoutReconciliation() {
 }
 
 function enableAutomaticRfcBountySync() {
+  blockTestExternalWrite_();
   disableAutomaticRfcBountySync_(false);
   ScriptApp.newTrigger("syncEligibleWarBountiesFromRailway")
     .timeBased()

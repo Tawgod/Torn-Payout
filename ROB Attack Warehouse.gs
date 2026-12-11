@@ -8,6 +8,7 @@ const ROB_ATTACK_WAREHOUSE_HEADERS = [
 ];
 
 function robAttackWarehouseEnabled_() {
+  if(typeof isPayoutTestWorkbook_ === "function" && isPayoutTestWorkbook_())return true;
   const props = PropertiesService.getScriptProperties();
   return String(props.getProperty("ROB_ATTACK_WAREHOUSE_ENABLED") || "")
     .trim().toLowerCase() === "true";

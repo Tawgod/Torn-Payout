@@ -3,6 +3,7 @@
 // ==========================================
 
 function publishCurrentPayoutToWeb() {
+  blockTestExternalWrite_();
   const ui = SpreadsheetApp.getUi();
   const answer = ui.alert(
     "🌐 PUBLISH PAYOUT TO WEB",
@@ -61,6 +62,7 @@ function showPublicPayoutWebUrl() {
 }
 
 function publishSelectedArchivedWarToWeb() {
+  blockTestExternalWrite_();
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const sheet = ss.getActiveSheet();
   const ui = SpreadsheetApp.getUi();
