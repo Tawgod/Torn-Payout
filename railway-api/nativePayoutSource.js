@@ -7,7 +7,9 @@ function createNativePayoutSource({authorize,readTorn,readWarehouse}){
   const id=v=>{const s=String(v??"");if(!/^[1-9]\d{0,15}$/.test(s))throw Error("Invalid report ID");return s;};
   const entries=(v,label)=>{if(!v||typeof v!=="object"||Array.isArray(v)||!Object.keys(v).length)throw Error("Missing "+label);return Object.entries(v);};
   const ts=v=>{const t=new Date(v);if(!Number.isFinite(t.getTime()))throw Error("Invalid attack timestamp");return t.toISOString();};
-  const num=v=>{if(typeof v!=="number"||!Number.isFinite(v))throw Error("Missing numeric attack evidence");return v;};
+  const num=v=>{if(typeof v!=="number"||!Number.isFinite(v))throw Error("Missing numeric official report evidence");return v;};
+  // PostgreSQL NUMERIC values arrive as decimal strings on the ROB wire.
+  const wireNumber=v=>{if(typeof v==="string"&&/^-?\d+(?:\.\d+)?$/.test(v))v=Number(v);if(typeof v!=="number"||!Number.isFinite(v)||Math.abs(v)>Number.MAX_SAFE_INTEGER)throw Error("Missing or invalid numeric attack evidence");return v;};
   async function load(ctx,scope,request){
     if(!ctx?.actualTornId||!scope?.factionId||!scope.environmentId||!scope.guildId||!scope.familyId||!scope.registryRevision)throw Error("Trusted scope required");
     const factionId=id(scope.factionId);
@@ -48,8 +50,8 @@ function createNativePayoutSource({authorize,readTorn,readWarehouse}){
       if(!page||page.ok!==true||page.source!=="rob_shared_attack_warehouse"||String(page.faction_id)!==factionId||!Array.isArray(page.attacks))throw Error("Warehouse scope or contract mismatch");
       for(const a of page.attacks){
         if(a.modifiers_complete!==true)throw Error("Incomplete attack modifiers");
-        const ended=Date.parse(a.ended_at);if(ended<start||ended>end)continue;
-        attacks.push([id(a.attack_id),ts(a.started_at),ts(a.ended_at),a.attacker_id??"",a.attacker_name||"Unknown",a.attacker_faction_id??"",a.defender_id??"",a.defender_name||"Unknown",a.defender_faction_id??"",a.result,num(a.respect_gain),num(a.fair_fight),num(a.war_bonus),num(a.retaliation),num(a.group_attack),num(a.overseas),num(a.chain_bonus),num(a.warlord_bonus),num(a.respect_loss)]);
+        const ended=Date.parse(a.ended_at);if(!Number.isFinite(ended))throw Error("Invalid attack timestamp");if(ended<start||ended>end)continue;
+        attacks.push([id(a.attack_id),ts(a.started_at),ts(a.ended_at),a.attacker_id??"",a.attacker_name||"Unknown",a.attacker_faction_id??"",a.defender_id??"",a.defender_name||"Unknown",a.defender_faction_id??"",a.result,wireNumber(a.respect_gain),wireNumber(a.fair_fight),wireNumber(a.war_bonus),wireNumber(a.retaliation),wireNumber(a.group_attack),wireNumber(a.overseas),wireNumber(a.chain_bonus),wireNumber(a.warlord_bonus),wireNumber(a.respect_loss)]);
         if(attacks.length>50001)throw Error("Attack window too large");
       }
       if(!page.next_cursor){

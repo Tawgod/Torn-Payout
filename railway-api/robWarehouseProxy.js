@@ -87,6 +87,9 @@ async function fetchRobWarehousePage({ baseUrl, secret, factionId, query, fetchI
     return { status: 502, body: { error: "ROB payout warehouse returned an invalid contract" } };
   }
 
+  if (String(body.faction_id) !== String(factionId)) {
+    return { status: 502, body: { error: "ROB payout warehouse faction mismatch" } };
+  }
   return { status: 200, body };
 }
 

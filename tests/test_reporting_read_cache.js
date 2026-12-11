@@ -1,0 +1,22 @@
+const assert=require("node:assert/strict"),{createReportingReadCache}=require("../railway-api/reportingReadCache");
+(async()=>{
+ let time=Date.parse("2026-12-11T12:00:00Z"),calls=0;
+ const cache=createReportingReadCache({now:()=>time,maxEntries:2,maxBytes:100000});
+ const q={factionId:40664,apiKey:"fixture-A",connectionId:1,scope:"faction",id:null,selections:["basic"]};
+ const fetch=async()=>{calls++;return {status:200,ok:true,body:{ID:40664,members:{"1":{name:"A"}}}}};
+ const [a,b]=await Promise.all([cache.read(q,fetch),cache.read(q,fetch)]);assert.equal(calls,1);a.body.members["1"].name="changed";assert.equal(b.body.members["1"].name,"A");
+ assert.equal((await cache.read(q,fetch)).body.members["1"].name,"A");assert.equal(calls,1);
+ await cache.read({...q,apiKey:"fixture-B"},fetch);assert.equal(calls,2);
+ await cache.read({...q,factionId:46442},fetch);await cache.read({...q,factionId:46442},fetch);assert.equal(calls,4);
+ time+=31000;await cache.read(q,fetch);assert.equal(calls,5);
+ const attacks={...q,selections:["attacks"]};await cache.read(attacks,fetch);await cache.read(attacks,fetch);assert.equal(calls,7);
+ const chain={...q,scope:"torn",id:"11",selections:["chainreport"]};
+ const cf=async()=>{calls++;return {status:200,ok:true,body:{chainreport:{factionID:40664,end:time/1000-1,members:{"1":{respect:2}}}}}};
+ await cache.read(chain,cf);await cache.read(chain,cf);assert.equal(calls,8);
+ const bad={...q,id:"12",scope:"torn",selections:["rankedwarreport"]};
+ const fail=async()=>{calls++;return {status:200,ok:true,body:{error:{error:"bad"}}}};
+ await cache.read(bad,fail);await cache.read(bad,fail);assert.equal(calls,10);
+ await assert.rejects(()=>cache.read({...bad,id:"13"},async()=>{throw Error("offline")}),/offline/);
+ assert.equal((await cache.read({...bad,id:"13"},fail)).body.error.error,"bad");
+ console.log("Shared reporting cache admission-key, scope, TTL, coalescing and error fixtures passed");
+})().catch(e=>{console.error(e);process.exitCode=1});

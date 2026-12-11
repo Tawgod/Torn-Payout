@@ -48,6 +48,7 @@ const { buildRobWarehouseRequest, fetchRobWarehousePage } = require("../railway-
       text: async () => JSON.stringify({
         ok: true,
         source: "rob_shared_attack_warehouse",
+        faction_id: 46442,
         attacks: [{ attack_id: 1, chain_value: null, chain_bonus: 100, modifiers_complete: true }],
         next_cursor: null
       })
@@ -94,6 +95,8 @@ const { buildRobWarehouseRequest, fetchRobWarehousePage } = require("../railway-
   });
   assert.strictEqual(unavailable.status, 502);
 
+  const wrongFaction = await fetchRobWarehousePage({baseUrl:"https://rob.example",secret:"secret",factionId:40664,query:{from:1000,to:2000},fetchImpl:goodFetch});
+  assert.strictEqual(wrongFaction.status,502);
   console.log("ROB warehouse Railway proxy tests passed.");
 })().catch(err => {
   console.error(err);

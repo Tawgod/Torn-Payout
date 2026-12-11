@@ -9,4 +9,11 @@ const old=adapters.readTorn;adapters.readTorn=async(s,r)=>{const x=await old(s,r
 await assert.rejects(()=>createNativePayoutSource({...adapters,authorize:async()=>false}).load(ctx,scope,request),/Forbidden/);
 await assert.rejects(()=>createNativePayoutSource({...adapters,readWarehouse:async()=>({ok:true,source:"rob_shared_attack_warehouse",faction_id:46442,attacks:[]})}).load(ctx,scope,request),/scope/);
 await assert.rejects(()=>createNativePayoutSource(adapters).load(ctx,scope,{...request,warId:"99"}),/cannot/);
-console.log("5 native source adapter assertions passed");})().catch(e=>{console.error(e);process.exitCode=1});
+const wire={...attack,started_at:"2026-12-12T00:00:00.123456+00:00",ended_at:"2026-12-12T00:01:00.123456+00:00"};
+for(const k of ["respect_gain","respect_loss","fair_fight","war_bonus","retaliation","group_attack","overseas","chain_bonus","warlord_bonus"])wire[k]=String(attack[k]);
+wire.warlord_bonus="0.000";
+const read=async row=>({ok:true,source:"rob_shared_attack_warehouse",faction_id:40664,attacks:[row]});
+const decimal=await createNativePayoutSource({...adapters,readWarehouse:()=>read(wire)}).load(ctx,scope,request);
+assert.equal(decimal.input.attacks[1][10],2);assert.equal(decimal.input.attacks[1][17],0);assert.equal(decimal.metrics.rows[0].metrics.warlordHits,0);
+for(const value of [null,"","NaN"," 1 ","1e2"])await assert.rejects(()=>createNativePayoutSource({...adapters,readWarehouse:()=>read({...wire,respect_gain:value})}).load(ctx,scope,request),/numeric attack evidence/);
+console.log("13 native source adapter assertions passed");})().catch(e=>{console.error(e);process.exitCode=1});

@@ -5,6 +5,8 @@ const path = require("path");
 const { Pool } = require("pg");
 const { createPortalRouter } = require("./portal");
 const { fetchRobWarehousePage } = require("./robWarehouseProxy");
+const { createReportingReadCache } = require("./reportingReadCache");
+const reportingReads = createReportingReadCache();
 
 const app = express();
 app.use(express.json({ limit: "8mb" }));
@@ -644,11 +646,14 @@ app.get("/api/torn", async (req, res) => {
     }
 
     if (pooled.apiKey) {
-      result = await fetchTornWithKey(pooled.apiKey, scope, id, valid.selections);
-      await recordFactionApiUsage(
-        pooled.connectionId, factionIdForKey(factionKey), featureCode,
-        "/" + scope + "/" + (id || ""), result.status >= 200 && result.status < 400, result.status, null
-      );
+      // Existing feature/key admission remains above this cache. Only an actual
+      // outbound call records API usage; selection counters retain old semantics.
+      result = await reportingReads.read({apiKey:pooled.apiKey,connectionId:pooled.connectionId,factionId:factionIdForKey(factionKey),scope,id,selections:valid.selections},async()=>{
+        const response=await fetchTornWithKey(pooled.apiKey,scope,id,valid.selections);
+        await recordFactionApiUsage(pooled.connectionId,factionIdForKey(factionKey),featureCode,
+          "/"+scope+"/"+(id||""),response.ok&&!response.body?.error,response.status,null);
+        return response;
+      });
     } else {
       result = await fetchTornFromUpstream(factionKey, scope, id, valid.selections);
       if (!result) {

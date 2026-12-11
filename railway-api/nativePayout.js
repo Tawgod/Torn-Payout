@@ -106,7 +106,9 @@ function build(input){
     if(time<start||time>end||started>time||aFac!==myFactionId&&dFac!==myFactionId)throw Error("Attack outside selected faction/window.");
     const sig=JSON.stringify(row);if(seen.has(aid)){if(seen.get(aid)!==sig)throw Error("Conflicting duplicate attack.");continue;}seen.set(aid,sig);
     const respect=n(row[10],"respect"),p=payoutRespectBreakdown_(respect,row[16]);
-    for(const col of [11,12,13,14,15,16,17])n(row[col],"attack modifier",Number.MIN_VALUE);
+    for(const col of [11,12,13,14,15,16])n(row[col],"attack modifier",Number.MIN_VALUE);
+    // ROB and legacy rows may use zero for a non-Warlord attack.
+    n(row[17],"Warlord modifier");
     if(typeof row[9]!=="string"||!row[9])throw Error("Missing attack result.");
     if(aFac===myFactionId){
       if(!aId)throw Error("Missing faction attacker.");
