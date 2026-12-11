@@ -1,0 +1,14 @@
+const assert=require("node:assert/strict"),n=require("../railway-api/nativePayout"),p=require("../railway-api/payoutPreparation");
+const start="2026-12-12T00:00:00Z",end="2026-12-12T01:00:00Z",h=n.attackHeaders;
+const attack=(id,minute,a,def,fac,res,bonus=1)=>[id,start,"2026-12-12T00:"+String(minute).padStart(2,"0")+":00Z",a,"A",40664,def,"B",fac,"Hospitalized",res,1,1,1,1,1,bonus,1,0];
+const base={schema:"rob-native-payout-v1",mode:"chain",factionId:"40664",start,end,roster:[{id:1,name:"A"},{id:2,name:"B"}],chainReports:[{id:10,factionId:40664,members:[{id:1,leave:1,mug:0,hosp:1,respect:12},{id:2,leave:0,mug:0,hosp:1,respect:3}]}],attacks:[h,attack(1,1,1,9,9,2),attack(2,4,1,9,9,10,10),attack(3,7,2,9,9,3)],rules:{tierSeconds:[180,120,60],pushWindows:[]}};
+let r=n.build(base);assert.equal(r.rows[0].metrics.warHits,0);assert.equal(r.rows[0].metrics.chainHits,2);assert.equal(r.rows[0].metrics.netRespect,2);assert.equal(r.rows[0].raw,2);assert.equal(r.milestoneTotal,10);assert.equal(r.rows[1].metrics.chainSaves,1);
+let war=n.build({...base,mode:"war",warId:77,opponentId:9,warReport:{id:77,factionId:40664,opponentId:9,members:[{id:1,attacks:2,score:4}]}});assert.equal(war.rows[0].metrics.warHits,2);assert.equal(war.rows[0].metrics.chainHits,0);
+assert.throws(()=>n.build({...base,opponentId:9}),/faction or opponent/);
+assert.throws(()=>n.build({...base,chainReports:[]}),/chain report/);
+assert.throws(()=>n.build({...base,chainReports:[{...base.chainReports[0],factionId:46442}]}),/mismatched/);
+assert.throws(()=>n.build({...base,attacks:[h,attack(1,1,1,9,9,2),attack(1,1,1,9,9,3)]}),/duplicate/);
+assert.equal(n.build({...base,rules:{...base.rules,factionChainLimit:1}}).rows.reduce((s,r)=>s+r.metrics.chainHits,0),1);
+assert.equal(n.pool({revenue:1000,expenses:[{category:"revives",amount:100}],cutFraction:.2,maxCut:100}).pool,800);
+assert.equal(p.prepareDraft({revision:"r",completeness:"complete",freshness:"fresh",pool:100,weights:{chainHits:1}},r.rows,{}).total,99);
+console.log("15 independent war/chain metrics and pool assertions passed");
