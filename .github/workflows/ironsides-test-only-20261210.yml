@@ -1,0 +1,29 @@
+name: Deploy isolated Ironsides TEST script only
+on:
+  push:
+    branches: [test/ironsides-payout-20261210]
+permissions:
+  contents: read
+concurrency:
+  group: ironsides-payout-test-script
+  cancel-in-progress: false
+jobs:
+  test-script:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    environment: test
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate exact candidate offline
+        run: |
+          node -e 'const fs=require("fs");for(const f of fs.readdirSync(".").filter(x=>x.endsWith(".gs")))new Function(fs.readFileSync(f,"utf8"));'
+          for t in tests/test_milestone_respect_reconciliation.js tests/test_respect_breakdown_report.js tests/test_payout_respect_view.js tests/test_payout_extra_metrics.js tests/test_respect_projection.js tests/test_rob_attack_warehouse.js tests/test_rob_warehouse_proxy.js; do
+            node "$t" || exit 1
+          done
+      - name: Verify binding, snapshot and update only TEST Apps Script HEAD
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+        run: node scripts/deploy-ironsides-test-only.cjs
