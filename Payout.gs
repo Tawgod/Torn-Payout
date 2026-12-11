@@ -5,6 +5,10 @@ function buildPayoutTabTestImpl_() {
   const rosterSheet = ss.getSheetByName(SETTINGS.rosterSheet);
   const dashboardName = SETTINGS.dashboardSheet;
   const dashSheet = ss.getSheetByName(dashboardName);
+  const poolCell=findLabelCell_(dashSheet,"PAYOUT TOTAL");
+  if(!poolCell)throw Error("Payout pool label missing.");
+  const poolRow=poolCell.valueRange.getRow(),poolCol=poolCell.valueRange.getColumn();
+  const poolRef="R"+poolRow+"C"+poolCol;
   let payoutSheet = ss.getSheetByName(SETTINGS.payoutSheet);
 
   if (!rosterSheet) {
@@ -144,11 +148,11 @@ function buildPayoutTabTestImpl_() {
       
       let scoreFormula = `=IFERROR(SUMPRODUCT($E$1:$S$1, E${rowNum}:S${rowNum}), 0)`;
       let contribFormula = `=IFERROR(IF(SUM($T$3:$T$500)>0, T${rowNum} / SUM($T$3:$T$500), 0), 0)`;
-      let payoutFormula = `=IFERROR(IF(C${rowNum}>0, C${rowNum} * '${dashboardName}'!$I$13, 0), 0)`;
+      let payoutFormula = `=IFERROR(IF(RC[-1]>0, RC[-1] * '${dashboardName}'!${poolRef}, 0), 0)`;
       
       payoutSheet.getRange(rowNum, 20).setFormula(scoreFormula); 
       payoutSheet.getRange(rowNum, 3).setFormula(contribFormula).setNumberFormat('0.00%'); 
-      payoutSheet.getRange(rowNum, 4).setFormula(payoutFormula).setNumberFormat('"$ "#,##0'); 
+      payoutSheet.getRange(rowNum, 4).setFormulaR1C1(payoutFormula).setNumberFormat('"$ "#,##0'); 
       
       let bgColor = (r % 2 === 0) ? "#ffffff" : "#f1f3f4"; 
       let moneyColor = (r % 2 === 0) ? "#e6f4ea" : "#ceead6"; 

@@ -4,7 +4,7 @@ function buildTestPayoutComparisonExport_(){
   const ctx=requireTestFactionContext_(),ss=ctx.ss;
   const dash=ss.getSheetByName(SETTINGS.dashboardSheet),p=ss.getSheetByName(SETTINGS.payoutSheet);
   if(!dash||!p||p.getLastRow()<3||p.getLastRow()>500)throw Error("Payouts must contain 1–498 calculated members.");
-  const pool=dash.getRange("I13").getValue();
+  const pool=labelValue_(dash,"PAYOUT TOTAL",null);
   if(typeof pool!=="number"||!Number.isFinite(pool)||pool<0)throw Error("Calculate a numeric payout pool first.");
   const data=p.getRange(1,1,p.getLastRow(),Math.min(22,p.getLastColumn())).getValues();
   const f=ss.getSheetByName(SETTINGS.finalSheet);

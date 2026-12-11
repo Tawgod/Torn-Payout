@@ -827,7 +827,7 @@ function buildDashboardTestImpl_(silentMode) {
   dashSheet.getRange("H3:I13").setValues(financeLabels);
 
   let bountySheetName = (typeof SETTINGS !== "undefined" && SETTINGS.bountySheet) ? SETTINGS.bountySheet : "Bounties";
-  dashSheet.getRange("I7").setFormula(`=IFERROR(SUMIFS('${bountySheetName}'!E:E, '${bountySheetName}'!F:F, "Approved"), 0)`);
+  dashSheet.getRange("I7").setFormula(`=IFERROR(SUMIFS('${bountySheetName}'!F:F, '${bountySheetName}'!G:G, "Approved"), 0)`);
   dashSheet.getRange("I9").setFormula("=IFERROR(I3 - SUM(I4:I8), 0)");
   dashSheet.getRange("I10").setFormula('=IFERROR(MIN(I9*F25, IF(F26="", I9*F25, F26)), 0)');
   dashSheet.getRange("I11").setFormula("=IFERROR(I9-I10, 0)");

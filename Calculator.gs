@@ -531,6 +531,18 @@ function runPayoutMathTestImpl_() {
     for(const [r,c,f] of changedFormulas)payoutSheet.getRange(r,c).setFormula(f);
   }
 
+  // Repair only recognized legacy payout formulas, never literal amounts or custom formulas.
+  const poolCell=findLabelCell_(dashSheet,"PAYOUT TOTAL");
+  if(!poolCell)throw Error("Payout pool label missing.");
+  if(payoutSheet.getLastRow()>2){
+    const formulas=payoutSheet.getRange(3,4,payoutSheet.getLastRow()-2,1).getFormulas();
+    const poolRef=poolCell.valueRange.getA1Notation().replace(/([A-Z]+)(\d+)/,"$$1$$2");
+    for(let i=0;i<formulas.length;i++){
+      const f=formulas[i][0],r=i+3;
+      const expected=`=IFERROR(IF(C${r}>0, C${r} * '${dashSheet.getName()}'!$I$13, 0), 0)`;
+      if(f.replace(/\s/g,"")===expected.replace(/\s/g,""))payoutSheet.getRange(r,4).setFormula(`=IFERROR(IF(C${r}>0,C${r}*'${dashSheet.getName()}'!${poolRef},0),0)`);
+    }
+  }
   // Visually disable J1 so it stops causing confusion
   payoutSheet.getRange("J1").clearContent().setBackground("#e6e8eb");
 
