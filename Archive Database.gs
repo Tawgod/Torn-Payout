@@ -582,7 +582,7 @@ function loadArchivedWarById_(warId) {
 function restoreArchivedWar_(archive) {return withTestWorkspaceLock_(()=>restoreArchivedWar_TestImpl_(archive));}
 function restoreArchivedWar_TestImpl_(archive) {
   const ctx=requireTestFactionContext_();
-  if(!archive||String(archive.faction_key||"")!==ctx.key)throw Error("Archived report faction mismatch.");
+  const validated=testArchivePayload_(archive,ctx.key);
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const dashSheet = ss.getSheetByName(SETTINGS.dashboardSheet);
   let payoutSheet = ss.getSheetByName(SETTINGS.payoutSheet);
@@ -593,11 +593,8 @@ function restoreArchivedWar_TestImpl_(archive) {
   }
   if (!dashSheet || !payoutSheet) throw new Error("Dashboard or Payouts sheet is missing.");
 
-  const payout = archive.payout || {};
-  const topRow = Array.isArray(payout.top_row) ? payout.top_row : [];
-  const headers = Array.isArray(payout.headers) ? payout.headers : [];
-  const rows = Array.isArray(payout.rows) ? payout.rows : [];
-  const colCount = Math.max(topRow.length, headers.length, rows.length ? rows[0].length : 0, 1);
+  const {topRow,headers,rows,colCount}=validated;
+  invalidateTestRd_(ctx);ctx.props.setProperty(TEST_WORKSPACE_MODE,"archive");
 
   if (payoutSheet.getMaxColumns() < colCount) {
     payoutSheet.insertColumnsAfter(payoutSheet.getMaxColumns(), colCount - payoutSheet.getMaxColumns());
@@ -654,11 +651,12 @@ function restoreArchivedWar_TestImpl_(archive) {
 
   SpreadsheetApp.flush();
 
-  if (typeof refreshDashboard === "function") {
-    refreshDashboard();
-  }
-  // Historical values are not re-derived from another loaded RD window.
+  // Do not refresh live reports or calculate against unrelated loaded RD.
+  for(const name of ["RD","Official War Report","Official Chain Report","Final Payout","Awards","Payout Reconciliation"]){const sh=ss.getSheetByName(name);if(sh)sh.clearContents();}
+  dashSheet.getRange("C16:C19").clearContent();
   resetPayoutRespectPresentation_(ss,{preserveArchivedValues:true});
+  dashSheet.getRange("C31").setValue("Archived payout — read-only values");
+  dashSheet.getRange("C33").setValue("Historical snapshot; raw attacks not restored");
 }
 
 function extractSpreadsheetId_(raw) {

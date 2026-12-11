@@ -115,7 +115,7 @@ function resetPayoutRespectPresentation_(ss,{preserveArchivedValues=false}={}){
 // publish reports, change weights or initiate payments.
 function refreshPayoutRespectDisplay() {return withTestWorkspaceLock_(()=>refreshPayoutRespectDisplayTestImpl_());}
 function refreshPayoutRespectDisplayTestImpl_() {
-  requireTestFactionContext_();
+  const ctx=requireTestFactionContext_();assertTestWorkingMode_(ctx);
   const ss=SpreadsheetApp.getActiveSpreadsheet();
   const payout=ss.getSheetByName(SETTINGS.payoutSheet),rd=ss.getSheetByName(SETTINGS.rdSheet||"RD");
   const cfg=ss.getSheetByName(SETTINGS.configSheet);

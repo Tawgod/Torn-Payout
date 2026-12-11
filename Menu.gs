@@ -1,6 +1,6 @@
 function onOpen(){
   const ss=requireTestWorkbook_(),ui=SpreadsheetApp.getUi();
-  const faction=ui.createMenu("TEST faction").addItem("Apply selected faction","applySelectedTestFaction").addItem("Verify both Railway connections","verifyBothTestFactionConnections").addItem("Recover interrupted switch","recoverTestFactionSwitch");
+  const faction=ui.createMenu("TEST faction").addItem("Apply selected faction","applySelectedTestFaction").addItem("Verify both Railway connections","verifyBothTestFactionConnections").addItem("Recover interrupted switch","recoverTestFactionSwitch").addItem("Start fresh working report","startFreshTestWorkingReport");
   const review=ui.createMenu("✅ Review & Payment Checks").addItem("Run Payout Auditor","runPayoutAudit").addItem("Refresh Awards","refreshAwards").addItem("Refresh Respect Display (local only)","refreshPayoutRespectDisplay").addItem("Check Payout Reconciliation (read only)","buildPayoutReconciliationReport");
   const archive=ui.createMenu("🗄️ Archive (read only)").addItem("Refresh War Archive","refreshWarArchiveIndex").addItem("Load Selected Prior War","loadSelectedArchivedWar").addItem("Load Prior War by ID","loadArchivedWarByIdPrompt");
   const setup=ui.createMenu("⚙️ Setup & Maintenance").addItem("Update Faction Roster","updateRoster").addItem("Initialize / Repair Bounty Tracker","setupBountyTracker").addItem("Rebuild Dashboard UI","buildDashboard").addItem("Disable Automatic Bounty Sync","disableAutomaticRfcBountySync");

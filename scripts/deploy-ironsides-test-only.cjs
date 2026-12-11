@@ -3,7 +3,7 @@ const fs=require("node:fs");
 const cp=require("node:child_process");
 const SCRIPT="1k8GY6kOejRDWjJqrpF2_txw0SkeCo5ETX4aarGgqqfK_VJAoe3PCQw3d";
 const BOOK="1Joj-Pc5kHqpx1Uqxu_v0xsx7hGqt5kuwJ_blNxqxooI";
-const BASE="e0de02b51568209f1a535e0b994746e7e051c9c4";
+const BASE="9aefcfe6d2656ae26c723c7c0e58aee7e52871c0";
 const DEPLOYMENT="AKfycbwWMNOC3o9HA3wMoEB6L1UM7ovTqAWO2T3EPgskXRqtu8MAERiO-scIVCmO1oUTqJ9VNA";
 const root="https://script.googleapis.com/v1/projects/"+SCRIPT;
 async function main(){

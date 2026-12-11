@@ -105,6 +105,7 @@ function onEdit(e) {
   if (handleTestFactionEdit_(e)) return;
   if (PropertiesService.getDocumentProperties().getProperty("PAYOUT_TEST_SWITCH_PENDING")) return;
   if (typeof handlePayoutRespectDisplayEdit_ === "function" && handlePayoutRespectDisplayEdit_(e)) return;
+  if(PropertiesService.getDocumentProperties().getProperty(TEST_WORKSPACE_MODE)==="archive")return;
   if (typeof handleDashboardSyncEdit_ === "function") handleDashboardSyncEdit_(e);
   if (typeof handlePushSettingsEdit_ === "function") handlePushSettingsEdit_(e);
   onEditPayoutPreset_(e);

@@ -104,7 +104,7 @@ function testDecodeCell_(v){return Object.prototype.hasOwnProperty.call(v,"date"
 function saveTestSnapshot_(ctx){
   const {ss,props,key,cfg}=ctx,tabs=PAYOUT_TEST_TABS.map(n=>ss.getSheetByName(n)).filter(Boolean),old=readTestSnapshot_(ss,props,key),cells=s=>s.getMaxRows()*s.getMaxColumns();
   if(ss.getSheets().reduce((a,s)=>a+cells(s),0)+tabs.reduce((a,s)=>a+cells(s),0)>8500000)throw Error("TEST snapshot would approach workbook cell limit; no data changed.");
-  const snap={key,tabs:{},config:cfg.getRange("B4:B6").getValues().flat().map(testEncodeCell_)},created=[];
+  const snap={key,tabs:{},config:cfg.getRange("B4:B6").getValues().flat().map(testEncodeCell_),reportState:Object.fromEntries([TEST_RD_RECEIPT,TEST_OFFICIAL_RECEIPT,TEST_WORKSPACE_MODE].map(k=>[k,props.getProperty(k)]))},created=[];
   try{
     for(const source of tabs){
       const copy=source.copyTo(ss);created.push(copy);
@@ -142,6 +142,7 @@ function restoreTestSnapshot_(ss,props,snapshot){
   cfg.getRange("B4:B6").setValues(snapshot.config.map(x=>[testDecodeCell_(x)]));
   cfg.getRange("B2").setValue(testFactionSpec_(snapshot.key).legacyDataId);
   cfg.getRange("B7").setValue(Number(testFactionSpec_(snapshot.key).id));props.setProperty("ARCHIVE_FACTION_KEY",snapshot.key);
+  for(const k of [TEST_RD_RECEIPT,TEST_OFFICIAL_RECEIPT,TEST_WORKSPACE_MODE]){const v=snapshot.reportState?.[k];if(v)props.setProperty(k,v);else props.deleteProperty(k);}
 }
 function writeTestRoster_(ss,rows){
   let sh=ss.getSheetByName(SETTINGS.rosterSheet);if(!sh)sh=ss.insertSheet(SETTINGS.rosterSheet);
@@ -150,6 +151,7 @@ function writeTestRoster_(ss,rows){
 }
 function initializeTestFaction_(ctx,key,roster){
   const {ss,props,cfg}=ctx;
+  invalidateTestRd_(ctx);props.deleteProperty(TEST_WORKSPACE_MODE);
   for(const name of PAYOUT_TEST_TABS){
     const sh=ss.getSheetByName(name);if(!sh)continue;
     if(["Dashboard","Payouts","Official War Report","Official Chain Report","Awards","Respect Breakdown","Payout Reconciliation"].includes(name)){sh.getDataRange().breakApart();sh.clearContents();}
@@ -165,7 +167,7 @@ function initializeTestFaction_(ctx,key,roster){
 function finalizeTestFactionSwitch_(ss,props){
   if(!ensureTestFactionSelector_(ss))throw Error("TEST selector area occupied.");
   const key=String(props.getProperty("ARCHIVE_FACTION_KEY")),dash=ss.getSheetByName(SETTINGS.dashboardSheet);
-  dash.getRange("C29:C31").setValues([[testFactionSpec_(key).name],[testFactionSpec_(key).name],["Ready — TEST only; Railway reads"]]);
+  dash.getRange("C29:C31").setValues([[testFactionSpec_(key).name],[testFactionSpec_(key).name],[props.getProperty(TEST_WORKSPACE_MODE)==="archive"?"Archived payout — read-only values":"Ready — TEST only; Railway reads"]]);
   syncPayoutRespectVisibility_(ss);SpreadsheetApp.flush();props.setProperty("PAYOUT_TEST_CONTEXT_REVISION",String(Date.now()));props.deleteProperty("PAYOUT_TEST_SWITCH_PENDING");
 }
 function applySelectedTestFaction(){

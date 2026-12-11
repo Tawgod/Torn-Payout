@@ -211,7 +211,7 @@ function reportUnix_(v) {
 
 function applyOfficialReportSelection(selection) {return withTestWorkspaceLock_(()=>applyOfficialReportSelectionTestImpl_(selection));}
 function applyOfficialReportSelectionTestImpl_(selection) {
-  const ctx=requireTestFactionContext_();
+  const ctx=requireTestFactionContext_();assertTestWorkingMode_(ctx);
   selection = selection || {};
   if(String(selection.factionId||"")!==ctx.spec.id||selection.contextRevision!==(ctx.props.getProperty("PAYOUT_TEST_CONTEXT_REVISION")||"initial"))throw Error("TEST workspace changed while report picker was open. Reopen it.");
   const ss = SpreadsheetApp.getActiveSpreadsheet();

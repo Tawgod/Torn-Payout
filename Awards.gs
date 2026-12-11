@@ -47,8 +47,8 @@ function writeAwardBlock_(sheet, startRow, startCol, title, rows, numberFormat) 
 }
 
 function refreshAwards() {return withTestWorkspaceLock_(()=>refreshAwardsTestImpl_());}
-function refreshAwardsTestImpl_() {
-  requireTestFactionContext_();
+function refreshAwardsTestImpl_(){
+  const ctx=requireTestFactionContext_();assertTestWorkingMode_(ctx);
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const awards = getOrCreateAwardsSheet_();
   const payout = ss.getSheetByName(SETTINGS.payoutSheet);
