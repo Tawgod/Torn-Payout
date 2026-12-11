@@ -74,27 +74,17 @@ function importWarDataTestImpl_(silentMode) {
       return false;
     }
   } else {
-    const backendId = configSheet.getRange(SETTINGS.backendIdCell).getValue().toString().trim();
-    if (!backendId) {
-      ss.toast("Missing Backend Sheet ID in Config B2!", "Error", 5);
-      return false;
-    }
-
-    ss.toast("Connecting to legacy Data Warehouse Sheet...", "System", 3);
-    let backendSS;
     try {
-      backendSS = SpreadsheetApp.openById(backendId);
+      const ctx=requireTestFactionContext_();
+      rawData=loadTestLegacyAttackWindow_(ctx,startUnix,endUnix);
     } catch(e) {
-      ss.toast("Could not access Backend Sheet.", "Error", 5);
+      ss.toast("TEST attack source failed: "+e.message,"Error",8);
       return false;
     }
-
-    const backendDataSheet = backendSS.getSheetByName("Data");
-    if (!backendDataSheet) return false;
-    rawData = backendDataSheet.getDataRange().getValues();
   }
 
   if (!rawData || rawData.length === 0) return false;
+  if(dashSheet.getRange("B33").getValue()==="Attack source status")dashSheet.getRange("C33").setValue("Loaded "+(rawData.length-1)+" source rows; window only, coverage not certified");
 
   // Keep the established RD column contract regardless of source. A successful
   // header-only response is meaningful: it must clear stale RD rows below.

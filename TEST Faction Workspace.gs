@@ -1,7 +1,7 @@
 // TEST-only bound workbook; never deploy this source to either original.
 const PAYOUT_TEST_BOOK="1Joj-Pc5kHqpx1Uqxu_v0xsx7hGqt5kuwJ_blNxqxooI";
 const PAYOUT_TEST_READY="ROB TEST FACTION SWITCH V1";
-const PAYOUT_TEST_FACTIONS=Object.freeze({ironsides:{id:"40664",name:"Ironsides"},resolute:{id:"46442",name:"The Resolute"}});
+const PAYOUT_TEST_FACTIONS=Object.freeze({ironsides:{id:"40664",name:"Ironsides",legacyDataId:"1bej0H7TAtC88geS_u1y8mZw3uq-kM7-91E03MZHaTds"},resolute:{id:"46442",name:"The Resolute",legacyDataId:"1kfsedYzh7OQh1QpyYQs8KA8VTan-PfKYmjCpFkRq6yY"}});
 const PAYOUT_TEST_TABS=["Dashboard","Payouts","Roster","RD","Bounties","Final Payout","Official War Report","Official Chain Report","War Archive","History","RD Manual","Awards","Respect Breakdown","Payout Reconciliation","Bonus","Adjustments","Outside Hits"];
 let payoutTestInternalSwitch_=false;
 let payoutTestLockDepth_=0;
@@ -59,23 +59,31 @@ function fetchTestFactionRoster_(key,props){
 }
 function ensureTestFactionSelector_(ss){
   const dash=ss.getSheetByName(SETTINGS.dashboardSheet);if(!dash)return false;
-  const range=dash.getRange("B29:C31"),current=range.getValues();
+  const range=dash.getRange("B29:C33"),current=range.getValues();
   if(current[0][0]!=="TEST faction workspace"&&current.some(r=>r.some(v=>v!==""&&v!==null)))return false;
+  if(current[3][0]!=="Attack data source"&&current.slice(3).some(r=>r.some(v=>v!==""&&v!==null)))return false;
   const props=PropertiesService.getDocumentProperties(),key=String(props.getProperty("ARCHIVE_FACTION_KEY")||"").trim().toLowerCase(),spec=testFactionSpec_(key),selected=current[1][1];
-  range.setValues([["TEST faction workspace",spec.name],["Select TEST faction",testFactionKeyForName_(selected)?selected:spec.name],["Faction switch status",props.getProperty("PAYOUT_TEST_SWITCH_PENDING")?"Recovery required":"Choose faction; Faction Tools → TEST faction → Apply selection"]]);
+  const source=PAYOUT_TEST_ATTACK_SOURCES.includes(current[3][1])?current[3][1]:PAYOUT_TEST_ATTACK_SOURCES[0];
+  range.setValues([["TEST faction workspace",spec.name],["Select TEST faction",testFactionKeyForName_(selected)?selected:spec.name],["Faction switch status",props.getProperty("PAYOUT_TEST_SWITCH_PENDING")?"Recovery required":"Choose faction; Faction Tools → TEST faction → Apply selection"],["Attack data source",source],["Attack source status",current[4][1]||"Not yet loaded — TEST coverage only"]]);
   dash.getRange("B29:C29").setBackground("#4c1130").setFontColor("white").setFontWeight("bold").setWrap(true);
-  dash.getRange("B30:C31").setBackground("#ead1dc").setWrap(true);
+  dash.getRange("B30:C33").setBackground("#ead1dc").setWrap(true);
+  dash.getRange("C32").setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(PAYOUT_TEST_ATTACK_SOURCES,true).setAllowInvalid(false).build());
   dash.getRange("C30").setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(Object.values(PAYOUT_TEST_FACTIONS).map(x=>x.name),true).setAllowInvalid(false).build());
   return true;
 }
 function handleTestFactionEdit_(e){
   if(!e||!e.range)return false;
   const sh=e.range.getSheet();
-  if(sh.getName()!==SETTINGS.configSheet||e.range.getRow()>7||e.range.getLastRow()<7||e.range.getColumn()>2||e.range.getLastColumn()<2)return false;
+  if(sh.getName()!==SETTINGS.configSheet||e.range.getColumn()>2||e.range.getLastColumn()<2)return false;
+  const touches=row=>e.range.getRow()<=row&&e.range.getLastRow()>=row;
+  if(!touches(2)&&!touches(7))return false;
   const ss=requireTestWorkbook_(),props=PropertiesService.getDocumentProperties();
   const spec=testFactionSpec_(String(props.getProperty("ARCHIVE_FACTION_KEY")||"").trim().toLowerCase());
-  if(!props.getProperty("PAYOUT_TEST_SWITCH_PENDING"))sh.getRange("B7").setValue(Number(spec.id));
-  ss.toast("Use the Dashboard TEST faction selector instead of editing Config B7.","TEST faction",5);return true;
+  if(!props.getProperty("PAYOUT_TEST_SWITCH_PENDING")){
+    if(touches(7))sh.getRange("B7").setValue(Number(spec.id));
+    if(touches(2))sh.getRange("B2").setValue(spec.legacyDataId);
+  }
+  ss.toast("Use the Dashboard TEST faction/source selectors instead of editing Config B2 or B7.","TEST faction",5);return true;
 }
 function testSnapshotProperty_(key){return "PAYOUT_TEST_SNAPSHOT_"+key;}
 function testSnapshotSheet_(ss,item,key){
@@ -132,6 +140,7 @@ function restoreTestSnapshot_(ss,props,snapshot){
   }
   const cfg=ss.getSheetByName(SETTINGS.configSheet);
   cfg.getRange("B4:B6").setValues(snapshot.config.map(x=>[testDecodeCell_(x)]));
+  cfg.getRange("B2").setValue(testFactionSpec_(snapshot.key).legacyDataId);
   cfg.getRange("B7").setValue(Number(testFactionSpec_(snapshot.key).id));props.setProperty("ARCHIVE_FACTION_KEY",snapshot.key);
 }
 function writeTestRoster_(ss,rows){
@@ -146,7 +155,7 @@ function initializeTestFaction_(ctx,key,roster){
     if(["Dashboard","Payouts","Official War Report","Official Chain Report","Awards","Respect Breakdown","Payout Reconciliation"].includes(name)){sh.getDataRange().breakApart();sh.clearContents();}
     else if(sh.getLastRow()>1)sh.getRange(2,1,sh.getLastRow()-1,sh.getLastColumn()).clearContent();
   }
-  cfg.getRange("B4:B6").clearContent();cfg.getRange("B7").setValue(Number(testFactionSpec_(key).id));props.setProperty("ARCHIVE_FACTION_KEY",key);
+  cfg.getRange("B4:B6").clearContent();cfg.getRange("B2").setValue(testFactionSpec_(key).legacyDataId);cfg.getRange("B7").setValue(Number(testFactionSpec_(key).id));props.setProperty("ARCHIVE_FACTION_KEY",key);
   writeTestRoster_(ss,roster);
   const rd=ss.getSheetByName(SETTINGS.rdSheet);if(rd)rd.getRange(1,1,1,ROB_ATTACK_WAREHOUSE_HEADERS.length).setValues([ROB_ATTACK_WAREHOUSE_HEADERS]);
   buildDashboard(true);buildPayoutTab();
