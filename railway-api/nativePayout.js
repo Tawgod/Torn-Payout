@@ -91,9 +91,10 @@ function build(input){
   if(!Array.isArray(input.chainReports)||!input.chainReports.length||input.chainReports.length>100)throw Error("At least one official chain report required.");
   const chainIds=new Set(),chainTotals=new Map();
   for(const report of input.chainReports){
-    const reportId=id(report.id);
-    if(chainIds.has(reportId)||id(report.factionId)!==myFactionId||!Array.isArray(report.members)||!report.members.length)throw Error("Duplicate or mismatched chain report.");
-    chainIds.add(reportId);const memberIds=new Set();
+    const reportId=id(report.id),ids=report.combinedIds===undefined?[reportId]:report.combinedIds.map(id);
+    if(!ids.length||ids.length>100||!ids.includes(reportId)||new Set(ids).size!==ids.length||ids.some(k=>chainIds.has(k))||id(report.factionId)!==myFactionId||!Array.isArray(report.members)||!report.members.length)throw Error("Duplicate or mismatched chain report.");
+    if(ids.length>1)warnings.push("Official chain member totals supplied as a combined report; individual chain totals not independently verified.");
+    ids.forEach(k=>chainIds.add(k));const memberIds=new Set();
     for(const m of report.members){const k=id(m.id);if(memberIds.has(k))throw Error("Duplicate chain member");memberIds.add(k);const r=get(k,m.name),hits=count(m.leave,"leave")+count(m.mug,"mug")+count(m.hosp,"hospitalize");r.res+=n(m.respect,"official respect");chainTotals.set(k,(chainTotals.get(k)||0)+hits);}
   }
   for(const [k,hits] of chainTotals)stats[k].ch=Math.max(0,hits-stats[k].wh);

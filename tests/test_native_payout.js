@@ -11,4 +11,6 @@ assert.throws(()=>n.build({...base,attacks:[h,attack(1,1,1,9,9,2),attack(1,1,1,9
 assert.equal(n.build({...base,rules:{...base.rules,factionChainLimit:1}}).rows.reduce((s,r)=>s+r.metrics.chainHits,0),1);
 assert.equal(n.pool({revenue:1000,expenses:[{category:"revives",amount:100}],cutFraction:.2,maxCut:100}).pool,800);
 assert.equal(p.prepareDraft({revision:"r",completeness:"complete",freshness:"fresh",pool:100,weights:{chainHits:1}},r.rows,{}).total,99);
-console.log("15 independent war/chain metrics and pool assertions passed");
+const combined=n.build({...base,chainReports:[{...base.chainReports[0],combinedIds:["10","11"]}]});assert.deepEqual(combined.chainIds,["10","11"]);assert.equal(combined.rows[0].metrics.chainHits,2);
+assert.throws(()=>n.build({...base,chainReports:[{...base.chainReports[0],combinedIds:["10","10"]}]}),/Duplicate/);
+console.log("18 independent war/chain metrics and pool assertions passed");
