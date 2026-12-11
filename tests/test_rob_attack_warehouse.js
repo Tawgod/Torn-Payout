@@ -187,8 +187,12 @@ function makeContext(props, responses, factionKey = "ironsides") {
   assert.ok(importer.includes('return true;'));
   assert.ok(importer.includes('robAttackWarehouseEnabled_()'));
   assert.ok(importer.includes('loadWarDataFromRobWarehouse_'));
-  assert.ok(importer.includes('SpreadsheetApp.openById(backendId)'));
-  assert.ok(importer.indexOf('robAttackWarehouseEnabled_()') < importer.indexOf('SpreadsheetApp.openById(backendId)'));
+  assert.ok(importer.includes('loadTestLegacyAttackWindow_(ctx,startUnix,endUnix)'));
+  assert.ok(importer.indexOf('robAttackWarehouseEnabled_()') < importer.indexOf('loadTestLegacyAttackWindow_(ctx,startUnix,endUnix)'));
+  const source = fs.readFileSync("TEST Attack Sources.gs", "utf8");
+  assert.ok(source.includes('SpreadsheetApp.openById(spec.legacyDataId)'));
+  assert.ok(source.includes('sheet.getRange(row,3,Math.min(chunk,last-row+1),1)'));
+  assert.ok(!source.includes('getDataRange()'));
 })();
 
 (function testOfficialReportAbortsOnFailedImport() {
