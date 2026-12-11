@@ -213,7 +213,7 @@ function runPayoutMath() {
       if (e.aFac === myFactionId && stats[e.aId]) {
         let isTrimmedForPostWar = false;
 
-        if (e.respect > 0 && e.cBonus > 1) {
+        if (e.respect > 0) {
           const respectParts = payoutRespectBreakdown_(e.respect, e.cBonus);
           stats[e.aId].res -= respectParts.bonusRespect;
           if (stats[e.aId].res < 0) stats[e.aId].res = 0;

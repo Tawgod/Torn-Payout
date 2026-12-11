@@ -107,15 +107,16 @@ function refreshAwards() {
       const name = String(data[r][aNameCol] || "Unknown").trim();
       const respect = parseFloat(data[r][respectCol]) || 0;
       const cBonus = cBonusCol >= 0 ? (parseFloat(data[r][cBonusCol]) || 0) : 0;
-      const adjustedRespect = respect / (cBonus > 1 ? cBonus : 1);
+      const respectParts = payoutRespectBreakdown_(respect, cBonus);
+      const adjustedRespect = respectParts.baseRespect;
       const ret = retCol >= 0 ? (parseFloat(data[r][retCol]) || 1) : 1;
       const overseas = overseasCol >= 0 ? (parseFloat(data[r][overseasCol]) || 1) : 1;
       const warlord = warlordCol >= 0 ? (parseFloat(data[r][warlordCol]) || 1) : 1;
 
       energyMap.set(name, (energyMap.get(name) || 0) + 25);
       adjustedRespectMap.set(name, (adjustedRespectMap.get(name) || 0) + adjustedRespect);
-      adjustedHitCountMap.set(name, (adjustedHitCountMap.get(name) || 0) + 1);
-      if (cBonus >= 10) bonusHits.push([name, cBonus]);
+      if (!respectParts.isMilestone) adjustedHitCountMap.set(name, (adjustedHitCountMap.get(name) || 0) + 1);
+      if (respectParts.isMilestone) bonusHits.push([name, respectParts.bonusRespect]);
       if (ret > 1) retalMap.set(name, (retalMap.get(name) || 0) + 1);
       if (overseas > 1) overseasMap.set(name, (overseasMap.get(name) || 0) + 1);
       if (warlord > 1) warlordMap.set(name, (warlordMap.get(name) || 0) + 1);

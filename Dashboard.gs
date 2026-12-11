@@ -301,7 +301,7 @@ function fetchOfficialReports() {
               rdData[i][respectCol],
               chainBonusCol >= 0 ? rdData[i][chainBonusCol] : 1
             );
-            if (respectParts.chainBonus > 1) {
+            if (respectParts.isMilestone) {
               totalBonusRespectToStrip += respectParts.bonusRespect;
             }
           }
@@ -366,8 +366,8 @@ function fetchOfficialReports() {
         let respect = parseFloat(rdData[i][respectCol]) || 0;
         let cBonus = chainBonusCol >= 0 ? (parseFloat(rdData[i][chainBonusCol]) || 1) : 1;
         
-        // Strip the Chain Bonus mathematically 
-        let adjRespect = respect / (cBonus > 1 ? cBonus : 1);
+        // Match the calculator and official report: preserve ordinary scaling.
+        let adjRespect = payoutRespectBreakdown_(respect, cBonus).baseRespect;
 
         if (aFac !== "" && aFac === rawConfigFactionId) {
           rdTotalAttacks++;

@@ -486,7 +486,7 @@ function buildWarLiveSnapshot_() {
         m.overseas_hits++;
         snapshot.totals.overseas_hits++;
       }
-      if (cBonus > 1) {
+      if (respectParts.isMilestone) {
         m.chain_bonus_hits++;
         snapshot.totals.chain_bonus_hits++;
         snapshot.chain_bonus_hits.push({
