@@ -1,6 +1,6 @@
 const SETTINGS = {
   configSheet: "Config",
-  apiKeyCell: "B1",           
+  apiKeyCell: "B1",           // Legacy only: Torn API keys are now stored/used on Railway
   backendIdCell: "B2",        
   archiveIdCell: "B3",        
   targetFactionCell: "B4",    
@@ -34,8 +34,11 @@ const SETTINGS = {
     "Wt: Outside/Chain", "Wt: Chain Saves", "Wt: Retaliations", 
     "Wt: Net Respect", "Wt: War Abroad", "Wt: War Score" 
   ],
-  bountyHeaders: [           
-    "Date Logged", "Placed By", "Target", "Bounty Amount", "Refund Amount", "Status", "Notes"
+  bountyHeaders: [
+    "Date Logged", "Placed By", "Target", "Quantity", "Bounty Amount",
+    "Refund Amount", "Status", "Notes", "Source", "Torn News ID",
+    "Refundable War Bounty", "War ID", "War Verification", "Discord Message ID",
+    "Added To Payout", "Payout Reference"
   ],
   finalHeaders: [            
     "Member ID", "Name", "War Payout ($)", "Bounty Refunds ($)", "Misc. Adjustments ($)", "Total Final Payout ($)", "One-Click Pay Link", "Payment Status" 

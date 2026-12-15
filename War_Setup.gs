@@ -1,13 +1,6 @@
 function fetchActiveWarDetails() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const configSheet = ss.getSheetByName(SETTINGS.configSheet);
   const dashSheet = ss.getSheetByName(SETTINGS.dashboardSheet);
-  const apiKey = configSheet.getRange(SETTINGS.apiKeyCell).getValue();
-
-  if (!apiKey) {
-    ss.toast("Error: No API Key found in Config!B1", "System", 5);
-    return;
-  }
   if (!dashSheet) {
     ss.toast("Please run 'Rebuild Dashboard' first.", "System", 5);
     return;
@@ -15,8 +8,7 @@ function fetchActiveWarDetails() {
 
   let myFactionId;
   try {
-    const userUrl = `https://api.torn.com/user/?selections=profile&key=${apiKey}`;
-    const userRes = JSON.parse(UrlFetchApp.fetch(userUrl).getContentText());
+    const userRes = tornApiRequest_("user", "", "profile");
     if (userRes.error) throw new Error(userRes.error.error);
     myFactionId = userRes.faction.faction_id.toString();
   } catch (e) {
@@ -24,8 +16,13 @@ function fetchActiveWarDetails() {
     return;
   }
 
-  const factionUrl = `https://api.torn.com/faction/?selections=basic&key=${apiKey}`;
-  const factionRes = JSON.parse(UrlFetchApp.fetch(factionUrl, { muteHttpExceptions: true }).getContentText());
+  let factionRes;
+  try {
+    factionRes = tornApiRequest_("faction", "", "basic");
+  } catch (e) {
+    ss.toast("Railway/Torn API error: " + e.message, "System", 5);
+    return;
+  }
 
   if (factionRes.error) {
     ss.toast(`Torn API Error: ${factionRes.error.error}`, "System", 5);
@@ -44,17 +41,22 @@ function fetchActiveWarDetails() {
   }
 
   if (enemyId && warStartUnix && activeWarId) {
-    dashSheet.getRange("C3").setValue(enemyId);
-    
-    dashSheet.getRange("C4").setValue(new Date(warStartUnix * 1000));
-    dashSheet.getRange("C4").setNumberFormat("m/d/yyyy h:mm:ss am/pm");
-    
-    // Write War ID to Dashboard instead of Config
-    dashSheet.getRange("C5").setValue(activeWarId);
-    
-    // Clear out old End-of-War stats
-    dashSheet.getRange("C9:C11").setValue(""); 
-    
+    setLabelValue_(dashSheet, "Enemy Faction ID", enemyId);
+
+    const startHit = findLabelCell_(dashSheet, "Official War Start");
+    if (startHit) {
+      startHit.valueRange.setValue(new Date(warStartUnix * 1000));
+      startHit.valueRange.setNumberFormat("m/d/yyyy h:mm:ss am/pm");
+    }
+
+    setLabelValue_(dashSheet, "War ID", activeWarId);
+    setLabelValue_(dashSheet, "War Report ID", activeWarId);
+
+    // Clear only the named end-of-war fields; layout changes won't redirect writes.
+    setLabelValue_(dashSheet, "Outcome (Result)", "Ongoing");
+    setLabelValue_(dashSheet, "Caches / Items Won", "");
+    setLabelValue_(dashSheet, "Est. Cache Value", "");
+
     ss.toast(`Setup Complete! Target: ${enemyId}`, "War Tracker", 5);
   } else {
     ss.toast("No active Ranked War found.", "War Tracker", 5);
