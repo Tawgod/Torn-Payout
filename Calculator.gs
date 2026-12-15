@@ -1,5 +1,5 @@
 // ==========================================
-// PAYOUT MATH (Strict Official Report Engine)
+// PAYOUT MATH (Live Weights + Static Headers)
 // ==========================================
 function runPayoutMath() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -21,172 +21,230 @@ function runPayoutMath() {
   const cleanId = (val) => (val === null || val === undefined) ? "" : val.toString().replace(/,/g, "").trim();
   const safeStr = (val) => (val === null || val === undefined) ? "" : val.toString().trim();
 
- // --- 1. GET ENEMY ID & STRICT LIMITS ---
-  const globalHitLimit = parseInt(dashSheet.getRange("F3").getValue()) || 999999;
-  const personalWarLimit = parseInt(dashSheet.getRange("F4").getValue()) || 999999;
-  const personalChainLimit = parseInt(dashSheet.getRange("F5").getValue()) || 999999;
-  const payOutsideHitsAfterWar = dashSheet.getRange("F6").getValue().toString().toLowerCase() !== "no";
+  // --- 1. GET ENEMY ID, STRICT LIMITS & DASHBOARD TOGGLES ---
+  const globalHitLimit = parseInt(labelValue_(dashSheet, "Total Hits (Max Limit)", "")) || 999999;
+  const personalWarLimit = parseInt(labelValue_(dashSheet, "Max War Hits", "")) || 999999;
+  const factionChainLimit = parseInt(
+    labelValue_(dashSheet, "Max Chain Hits (Faction Total)",
+      labelValue_(dashSheet, "Max Chain Hits", ""))
+  ) || 999999;
 
-  // CRITICAL FIX: Use getDisplayValues() so "2:30" stays text and doesn't break parsing
-  let dashData = dashSheet.getDataRange().getDisplayValues();
-
-  // Helper function to safely find values anywhere in the dashboard
-  const findVal = (label) => {
-      for (let r = 0; r < dashData.length; r++) {
-          for (let c = 0; c < dashData[r].length; c++) {
-              if (safeStr(dashData[r][c]).toLowerCase().includes(label.toLowerCase()) && c + 1 < dashData[r].length) {
-                  return safeStr(dashData[r][c+1]);
-              }
-          }
-      }
-      return ""; // Returns blank if the label isn't found
-  };
-
-  // Find our required limits and IDs
-  let limitStr = findVal("time limit"); // No default "3:00" fallback!
-  let targetFactionId = cleanId(findVal("enemy faction id"));
-
-  let warEndTs = Infinity;
-  let warEndStr = safeStr(dashSheet.getRange("C6").getValue()); 
-  if (warEndStr && warEndStr !== "Ongoing" && warEndStr !== "Finished" && warEndStr !== "N/A" && warEndStr !== "") {
-      warEndTs = new Date(warEndStr + " UTC").getTime(); // Torn runs on UTC/GMT
-  }
+  let dashData = dashSheet.getDataRange().getValues();
+  let targetFactionId = cleanId(labelValue_(dashSheet, "Enemy Faction ID", ""));
+  let payPostWarStr = safeStr(labelValue_(dashSheet, "Pay Post-War Chain?", "Yes"));
+  let officialWarEndStr = safeStr(labelValue_(dashSheet, "Official War End", ""));
 
   if (!targetFactionId) {
-    ss.toast("No Enemy Faction ID found. Running in Chain-Only mode (War stats ignored).", "Notice", 4);
+    ss.toast("No Enemy Faction ID found. Running in Chain-Only mode.", "Notice", 4);
+  }
+
+  let payPostWar = (payPostWarStr.toLowerCase() === "yes");
+  let warEndMs = null;
+  if (officialWarEndStr && officialWarEndStr.toLowerCase() !== "ongoing" && officialWarEndStr.toLowerCase() !== "n/a") {
+      let d = new Date(officialWarEndStr + " GMT");
+      if (!isNaN(d.getTime())) warEndMs = d.getTime();
   }
 
   // --- 2. PREPARE PAYOUT SHEET ---
   const lastPayoutRow = Math.max(3, payoutSheet.getLastRow());
   const existingIds = payoutSheet.getRange(3, 1, lastPayoutRow - 2, 1).getValues().flat().map(id => cleanId(id));
-  payoutSheet.getRange(3, 5, lastPayoutRow - 2, 10).clearContent();
+  
+  // Clear E through Q (13 columns)
+  payoutSheet.getRange(3, 5, lastPayoutRow - 2, 13).clearContent();
   let stats = {};
 
+  const initStats = (name) => ({ 
+    name: name, wh: 0, wa: 0, wl: 0, wi: 0, ch: 0, cs: 0, ret: 0, res: 0, abr: 0, ws: 0, t0: 0, t1: 0, t2: 0 
+  });
+
   // --- 3. EXCLUSIVELY LOAD OFFICIAL BASELINE TOTALS ---
-  
-  // A. Parse Official War Report for War Hits (wh) & Score (ws)
   if (officialWarSheet) {
     const warData = officialWarSheet.getDataRange().getValues();
     let startRow = -1;
+    let warHeaderMap = null;
     for (let i = 0; i < warData.length; i++) {
-      if (warData[i][0] === "Faction ID" && warData[i][2] === "Member ID") { startRow = i + 1; break; }
+      const candidate = headerMapFromRow_(warData[i]);
+      if (candidate["faction id"] !== undefined && candidate["member id"] !== undefined) {
+        startRow = i + 1;
+        warHeaderMap = candidate;
+        break;
+      }
     }
-    if (startRow !== -1) {
+    if (startRow !== -1 && warHeaderMap) {
+      const facCol = headerIndex_(warHeaderMap, "Faction ID", true);
+      const memCol = headerIndex_(warHeaderMap, "Member ID", true);
+      const nameCol = headerIndex_(warHeaderMap, "Member Name", true);
+      const attacksCol = headerIndex_(warHeaderMap, ["Total Attacks", "Attacks"], true);
+      const scoreCol = headerIndex_(warHeaderMap, "War Score", true);
       for (let i = startRow; i < warData.length; i++) {
-        let facId = cleanId(warData[i][0]);
-        let memId = cleanId(warData[i][2]);
+        let facId = cleanId(warData[i][facCol]);
+        let memId = cleanId(warData[i][memCol]);
         if (facId === myFactionId && memId !== "") {
-          if (!stats[memId]) stats[memId] = { name: safeStr(warData[i][3]), wh: 0, wa: 0, wl: 0, wi: 0, ch: 0, cs: 0, ret: 0, res: 0, abr: 0, ws: 0 };
-          stats[memId].wh += parseInt(warData[i][4]) || 0;
-          stats[memId].ws += parseFloat(warData[i][5]) || 0;
+          if (!stats[memId]) stats[memId] = initStats(safeStr(warData[i][nameCol]));
+          stats[memId].wh += parseInt(warData[i][attacksCol]) || 0;
+          stats[memId].ws += parseFloat(warData[i][scoreCol]) || 0;
         }
       }
     }
   }
 
-  // B. Parse Official Chain Report for Outside Hits (ch), Respect (res), and Assists (wa)
-  let officialChainSheetUsed = false;
   if (officialChainSheet && officialChainSheet.getLastRow() > 6) {
-    officialChainSheetUsed = true;
     const chainData = officialChainSheet.getDataRange().getValues();
     let startRow = -1;
+    let chainHeaderMap = null;
     for(let i = 0; i < chainData.length; i++) {
-      if(chainData[i][0] === "Member ID" && chainData[i][1] === "Total Attacks") { startRow = i + 1; break; }
+      const candidate = headerMapFromRow_(chainData[i]);
+      if(candidate["member id"] !== undefined && candidate["total attacks"] !== undefined) {
+        startRow = i + 1;
+        chainHeaderMap = candidate;
+        break;
+      }
     }
-    if (startRow !== -1) {
+    if (startRow !== -1 && chainHeaderMap) {
+      const memCol = headerIndex_(chainHeaderMap, "Member ID", true);
+      const respectCol = headerIndex_(chainHeaderMap, "Respect", true);
+      const leaveCol = headerIndex_(chainHeaderMap, "Leave", true);
+      const mugCol = headerIndex_(chainHeaderMap, "Mug", true);
+      const hospCol = headerIndex_(chainHeaderMap, "Hosp", true);
       for (let i = startRow; i < chainData.length; i++) {
-        let memId = cleanId(chainData[i][0]);
+        let memId = cleanId(chainData[i][memCol]);
         if (memId === "" || memId === "API ERROR:") continue;
-        if (!stats[memId]) stats[memId] = { name: `ID: ${memId}`, wh: 0, wa: 0, wl: 0, wi: 0, ch: 0, cs: 0, ret: 0, res: 0, abr: 0, ws: 0 };
+        if (!stats[memId]) stats[memId] = initStats(`ID: ${memId}`);
         let s = stats[memId];
         
-        s.res += parseFloat(chainData[i][2]) || 0; // Total Chain Respect
-        s.wa += parseInt(chainData[i][6]) || 0;    // Assists
-        s.abr += parseInt(chainData[i][7]) || 0;   // Abroad
+        s.res += parseFloat(chainData[i][respectCol]) || 0; 
         
-        // OUTSIDE HITS CALC: (Total Successful Chain Hits) minus (Official War Hits)
-        // This permanently eliminates ghost hits, as it strictly binds to the Official Chain Report limit.
-        let chainSuccesses = (parseInt(chainData[i][3]) || 0) + (parseInt(chainData[i][4]) || 0) + (parseInt(chainData[i][5]) || 0);
+        // Chain-report Assist/Overseas values are deliberately NOT mapped to
+        // War Assists or War Abroad Hits. Those are derived from RD rows for
+        // the ranked-war opponent below.
+        // War Abroad Hits are derived from RD attack rows below where the
+        // defender is the ranked-war opponent and the Overseas modifier > 1.
+        let chainSuccesses = (parseInt(chainData[i][leaveCol]) || 0) + (parseInt(chainData[i][mugCol]) || 0) + (parseInt(chainData[i][hospCol]) || 0);
         s.ch += Math.max(0, chainSuccesses - s.wh); 
       }
     }
   }
 
-  // --- 4. ADVANCED RD PARSING (For Saves, Retals, Losses, and Respect Corrections) ---
+  // --- 4. ADVANCED RD PARSING ---
   if (rdSheet) {
     let rdData = rdSheet.getDataRange().getValues();
-    
-    // RD Column Indices
-    let tCol = 2; let aIdCol = 3; let aNameCol = 4; let aFacCol = 5; 
-    let dIdCol = 6; let dFacCol = 8; let resltCol = 9; let resCol = 10; 
-    let retCol = 13; let cBonusCol = 16; 
+    if (rdData.length < 2) throw new Error("RD sheet has no attack rows.");
+    const rdHeaders = headerMapFromRow_(rdData[0]);
+    const tCol = headerIndex_(rdHeaders, ["End Time", "Timestamp", "End"], true);
+    const aIdCol = headerIndex_(rdHeaders, "Attacker ID", true);
+    const aNameCol = headerIndex_(rdHeaders, "Attacker Name", true);
+    const aFacCol = headerIndex_(rdHeaders, ["Attacker Faction", "Attacker Faction ID"], true);
+    const dIdCol = headerIndex_(rdHeaders, "Defender ID", true);
+    const dFacCol = headerIndex_(rdHeaders, ["Defender Faction", "Defender Faction ID"], true);
+    const resltCol = headerIndex_(rdHeaders, "Result", true);
+    const resCol = headerIndex_(rdHeaders, "Respect", true);
+    const retCol = headerIndex_(rdHeaders, "Retaliation", false);
+    const cBonusCol = headerIndex_(rdHeaders, "Chain Bonus", false);
+    const overseasCol = headerIndex_(rdHeaders, "Overseas", false);
 
     let rdEvents = [];
 
-    // Extract raw events
     for (let i = 1; i < rdData.length; i++) {
       let attackerId = cleanId(rdData[i][aIdCol]);
       let aFac = cleanId(rdData[i][aFacCol]);
       if (attackerId !== "" && aFac === myFactionId && !stats[attackerId]) {
-        stats[attackerId] = { name: safeStr(rdData[i][aNameCol]) || `ID: ${attackerId}`, wh: 0, wa: 0, wl: 0, wi: 0, ch: 0, cs: 0, ret: 0, res: 0, abr: 0, ws: 0 };
+        stats[attackerId] = initStats(safeStr(rdData[i][aNameCol]) || `ID: ${attackerId}`);
       }
       rdEvents.push({
         time: new Date(rdData[i][tCol]).getTime(),
         aId: attackerId, aFac: aFac, 
         dId: cleanId(rdData[i][dIdCol]), dFac: cleanId(rdData[i][dFacCol]), 
         result: safeStr(rdData[i][resltCol]).toLowerCase(), 
-        respect: parseFloat(rdData[i][resCol]) || 0,
-        retMult: parseFloat(rdData[i][retCol]) || 1,
-        cBonus: parseFloat(rdData[i][cBonusCol]) || 1
+        respect: payoutRespectBreakdown_(rdData[i][resCol], cBonusCol >= 0 ? rdData[i][cBonusCol] : 1).rawRespect,
+        retMult: retCol >= 0 ? (parseFloat(rdData[i][retCol]) || 1) : 1,
+        cBonus: payoutRespectBreakdown_(rdData[i][resCol], cBonusCol >= 0 ? rdData[i][cBonusCol] : 1).chainBonus,
+        overseasMult: overseasCol >= 0 ? (parseFloat(rdData[i][overseasCol]) || 1) : 1
       });
     }
 
-    // A. Identify Global Hit Limit Cutoff Timestamp
+    let factionHits = rdEvents.filter(e => e.aFac === myFactionId && e.respect > 0);
+    factionHits.sort((a, b) => a.time - b.time);
+    let activeChains = [];
+    let currentChain = [];
+    
+    for (let hit of factionHits) {
+      if (currentChain.length === 0) { currentChain.push(hit); }
+      else {
+        if (hit.time - currentChain[currentChain.length - 1].time <= 300000) { currentChain.push(hit); } 
+        else {
+          if (currentChain.length >= 10) activeChains.push({start: currentChain[0].time, end: currentChain[currentChain.length-1].time});
+          currentChain = [hit];
+        }
+      }
+    }
+    if (currentChain.length >= 10) activeChains.push({start: currentChain[0].time, end: currentChain[currentChain.length-1].time});
+
     let totalOfficialHits = 0;
     for (let id in stats) { totalOfficialHits += stats[id].wh + stats[id].ch; }
     let hitsToRemove = totalOfficialHits - globalHitLimit;
     let cutoffTimestamp = Infinity; 
 
     if (hitsToRemove > 0) {
-      rdEvents.sort((a, b) => b.time - a.time); // Newest to Oldest
+      rdEvents.sort((a, b) => b.time - a.time); 
       for (let e of rdEvents) {
         if (hitsToRemove <= 0) { cutoffTimestamp = e.time; break; }
         if (e.aFac === myFactionId && e.respect > 0 && stats[e.aId]) {
           let isWarHit = (targetFactionId !== "" && e.dFac === targetFactionId);
-          if (isWarHit && stats[e.aId].wh > 0) { stats[e.aId].wh--; hitsToRemove--; } 
-          else if (!isWarHit && stats[e.aId].ch > 0) { stats[e.aId].ch--; hitsToRemove--; } 
+          if (isWarHit && stats[e.aId].wh > 0) { 
+            stats[e.aId].wh--; hitsToRemove--;
+            if (e.overseasMult > 1 && stats[e.aId].abr > 0) stats[e.aId].abr--;
+            stats[e.aId].res = Math.max(0, stats[e.aId].res - e.respect); 
+          } 
+          else if (!isWarHit && stats[e.aId].ch > 0) { 
+            stats[e.aId].ch--; hitsToRemove--; 
+            stats[e.aId].res = Math.max(0, stats[e.aId].res - e.respect); 
+          } 
         }
       }
     }
 
-    // B. Chronological Processing
-    rdEvents.sort((a, b) => a.time - b.time); // Oldest to Newest
+    rdEvents.sort((a, b) => a.time - b.time); 
     let pendingInterrupts = {};
     let validHitsForSaves = [];
-    
-    for (let e of rdEvents) {
-      if (e.time > cutoffTimestamp) continue; // Ignore anything past the hit limit
 
-      // ---> NEW: Deduct post-war outside hits if toggle is "No" <---
-      if (!payOutsideHitsAfterWar && e.time > warEndTs && e.aFac === myFactionId && e.dFac !== targetFactionId) {
-          let isSuccess = e.result.includes("hosp") || e.result.includes("mug") || e.result.includes("left") || e.result.includes("leave") || e.respect > 0;
-          if (isSuccess && stats[e.aId] && stats[e.aId].ch > 0) {
-              stats[e.aId].ch -= 1; // Safely deduct the outside hit 
-          }
-      }
+    for (let e of rdEvents) {
+      if (e.time > cutoffTimestamp) continue;
 
       if (e.aFac === myFactionId && stats[e.aId]) {
-        // Track Chain Saves timeline
-        if (e.respect > 0 && !isNaN(e.time)) validHitsForSaves.push(e);
+        let isTrimmedForPostWar = false;
 
-        // Deduct Milestone Chain Bonuses to reveal True Base Respect
         if (e.respect > 0 && e.cBonus > 1) {
-          stats[e.aId].res -= (e.respect - (e.respect / e.cBonus));
+          const respectParts = payoutRespectBreakdown_(e.respect, e.cBonus);
+          stats[e.aId].res -= respectParts.bonusRespect;
           if (stats[e.aId].res < 0) stats[e.aId].res = 0;
         }
 
-        // War Losses & Retals
+        if (!payPostWar && warEndMs && e.time > warEndMs) {
+          let inActiveChain = activeChains.some(c => e.time >= c.start && e.time <= c.end);
+          if (inActiveChain && e.respect > 0) {
+            stats[e.aId].ch = Math.max(0, stats[e.aId].ch - 1);
+            const respectParts = payoutRespectBreakdown_(e.respect, e.cBonus);
+            stats[e.aId].res = Math.max(0, stats[e.aId].res - respectParts.baseRespect); 
+            isTrimmedForPostWar = true; 
+          }
+        }
+
+        if (e.respect > 0 && !isNaN(e.time) && !isTrimmedForPostWar) {
+          validHitsForSaves.push(e);
+        }
+
         if (targetFactionId !== "" && e.dFac === targetFactionId) {
+          const successfulWarHit = e.respect > 0 &&
+            (e.result.includes("hospitalized") || e.result.includes("attacked") || e.result.includes("mugged"));
+
+          if (e.result.includes("assist")) {
+            stats[e.aId].wa += 1;
+          }
+
+          if (successfulWarHit && e.overseasMult > 1) {
+            stats[e.aId].abr += 1;
+          }
+
           if (e.result.includes("lost") || e.result.includes("escape") || e.result.includes("draw") || e.result.includes("timeout") || e.result.includes("stalemate")) {
             stats[e.aId].wl += 1;
           } else if (e.retMult > 1) {
@@ -195,7 +253,6 @@ function runPayoutMath() {
         }
       }
 
-      // Enemy Interruptions
       if (targetFactionId !== "") {
         if (e.aFac === targetFactionId && e.result.includes("interrupted")) {
           pendingInterrupts[e.aId] = true; 
@@ -209,65 +266,170 @@ function runPayoutMath() {
       }
     }
 
-    // C. Chain Saves Math
-    // Only calculate saves if the Time Limit cell is NOT blank
-    if (limitStr !== "") {
-      let timeRemainingSeconds = 180; 
-      let cleanStr = limitStr.trim(); 
-
-      // Check if it's a simple number (like '3') or formatted time (like '3:00')
-      if (!isNaN(parseFloat(cleanStr)) && !cleanStr.includes(":")) {
-          // If user typed "3", treat as 3 minutes
-          timeRemainingSeconds = parseFloat(cleanStr) * 60;
-      } else {
-          // Handle "3:00" or "0:30" formats safely from getDisplayValues()
-          let parts = cleanStr.split(":");
-          if (parts.length === 3) {
-              let h = parseInt(parts[0], 10) || 0;
-              let m = parseInt(parts[1], 10) || 0;
-              let s = parseInt(parts[2], 10) || 0;
-              timeRemainingSeconds = (h * 3600) + (m * 60) + s;
-          } else if (parts.length === 2) {
-              let m = parseInt(parts[0], 10) || 0;
-              let s = parseInt(parts[1], 10) || 0;
-              timeRemainingSeconds = (m * 60) + s;
-          }
+    // =========================================
+    // D. MULTI-TIER CHAIN SAVES LOGIC (O/P/Q Parser)
+    // =========================================
+    let allTiers = [];
+    let saveTiers = [];
+    let tierRowStart = -1;
+    let tierCol = -1;
+    
+    // Find where "Watch Time Limit" is located on the dashboard
+    for (let r = 0; r < dashData.length; r++) {
+      for (let c = 0; c < dashData[r].length; c++) {
+        let val = dashData[r][c] ? dashData[r][c].toString().toLowerCase().trim() : "";
+        if (val === "watch time limit") {
+          tierRowStart = r + 2; 
+          tierCol = c + 1;      
+          break;
+        }
       }
+      if (tierRowStart !== -1) break;
+    }
 
-      let requiredGap = 300 - timeRemainingSeconds; 
-      let lastHitTime = null;
+    let dashName = dashSheet.getName();
 
-      for (let hit of validHitsForSaves) {
-        if (lastHitTime !== null) {
-          let gap = (hit.time - lastHitTime) / 1000;
-          if (gap >= requiredGap && gap <= 300 && stats[hit.aId]) {
-            stats[hit.aId].cs += 1;
+    if (tierRowStart !== -1) {
+      let row1 = tierRowStart;
+      let row2 = tierRowStart + 1;
+      let row3 = tierRowStart + 2;
+
+      // Link Weights to O1:Q1 directly as live formulas (Weights are decimals so they are safe)
+      payoutSheet.getRange("O1:Q1").setFormulas([[
+        `=IFERROR(VALUE('${dashName}'!F${row1}), 0)`, 
+        `=IFERROR(VALUE('${dashName}'!F${row2}), 0)`, 
+        `=IFERROR(VALUE('${dashName}'!F${row3}), 0)`
+      ]]);
+      
+      // FIXED: Grab exact visual text for Labels to prevent Google Sheets from doing decimal math
+      let label1 = dashSheet.getRange(row1, tierCol).getDisplayValue();
+      let label2 = dashSheet.getRange(row2, tierCol).getDisplayValue();
+      let label3 = dashSheet.getRange(row3, tierCol).getDisplayValue();
+
+      payoutSheet.getRange("O2:Q2").setValues([[
+        label1 ? label1 + " Saves" : "Tier 1",
+        label2 ? label2 + " Saves" : "Tier 2",
+        label3 ? label3 + " Saves" : "Tier 3"
+      ]]);
+
+      for (let i = 0; i < 3; i++) {
+        let timeVal = dashSheet.getRange(tierRowStart + i, tierCol).getDisplayValue();
+        if (timeVal && timeVal.toString().trim() !== "") {
+          let cleanStr = timeVal.toString().replace(/[^\d.:]/g, '');
+          let secs = 0;
+          let parts = cleanStr.split(":");
+          if (parts.length === 3) secs = (parseInt(parts[0], 10)||0)*3600 + (parseInt(parts[1], 10)||0)*60 + (parseInt(parts[2], 10)||0);
+          else if (parts.length === 2) secs = (parseInt(parts[0], 10)||0)*60 + (parseInt(parts[1], 10)||0);
+          else if (!isNaN(parseFloat(cleanStr))) secs = parseFloat(cleanStr) * 60;
+          
+          if (secs > 0) {
+            saveTiers.push({ requiredGap: 300 - secs, originalIndex: i });
           }
         }
-        lastHitTime = hit.time;
       }
     }
-  } // <-- Closes the "if (rdSheet)" block
 
-    // ---> 5. ENFORCE PERSONAL SUB-LIMITS WITH OVERFLOW <---
+    // MATCH HEADER FORMATTING: Copy exact styling from Column N headers to O, P, and Q
+    if (payoutSheet.getLastRow() >= 2) {
+      payoutSheet.getRange("N1:N2").copyTo(payoutSheet.getRange("O1:Q2"), SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false);
+      payoutSheet.getRange("O1:Q2").setHorizontalAlignment("center"); 
+    }
+    
+    // Sort Descending: check hardest saves first
+    saveTiers.sort((a, b) => b.requiredGap - a.requiredGap);
+    
+    let lastHitTime = null;
+
+    for (let hit of validHitsForSaves) {
+      if (lastHitTime !== null) {
+        let gap = (hit.time - lastHitTime) / 1000;
+        if (gap <= 300 && stats[hit.aId]) {
+          for (let tier of saveTiers) {
+            if (gap >= tier.requiredGap) {
+              stats[hit.aId].cs += 1; // Increment Raw Total Saves
+              stats[hit.aId][`t${tier.originalIndex}`] += 1; // Increment Specific Tier Count
+              break; 
+            }
+          }
+        }
+      }
+      lastHitTime = hit.time;
+    }
+  }
+
+  // ---> 5. ENFORCE LIMITS <---
+  // War hit cap remains per-member.
   for (let id in stats) {
     if (stats[id].wh > personalWarLimit) {
       let overflowHits = stats[id].wh - personalWarLimit;
       stats[id].ch += overflowHits;
       stats[id].wh = personalWarLimit;
-    }
-    if (stats[id].ch > personalChainLimit) {
-      stats[id].ch = personalChainLimit;
+      stats[id].abr = Math.min(stats[id].abr, stats[id].wh);
     }
   }
 
-  // --- 6. OUTPUT & "LEFT FACTION" INJECTION ---
+  // Max Chain Hits is faction-wide, not per-member. Remove the newest
+  // qualifying non-war hits first until the faction total reaches the cap.
+  let factionChainTotal = 0;
+  for (let id in stats) factionChainTotal += Math.max(0, Number(stats[id].ch) || 0);
+
+  if (factionChainTotal > factionChainLimit && rdSheet) {
+    let chainToRemove = factionChainTotal - factionChainLimit;
+    const rdDataForCap = rdSheet.getDataRange().getValues();
+    const capHeaders = headerMapFromRow_(rdDataForCap[0] || []);
+    const capTimeCol = headerIndex_(capHeaders, ["End Time", "Timestamp", "End"], true);
+    const capAIdCol = headerIndex_(capHeaders, "Attacker ID", true);
+    const capAFacCol = headerIndex_(capHeaders, ["Attacker Faction", "Attacker Faction ID"], true);
+    const capDFacCol = headerIndex_(capHeaders, ["Defender Faction", "Defender Faction ID"], true);
+    const capResultCol = headerIndex_(capHeaders, "Result", true);
+    const capRespectCol = headerIndex_(capHeaders, "Respect", true);
+
+    const chainEvents = [];
+    for (let i = 1; i < rdDataForCap.length; i++) {
+      const aId = cleanId(rdDataForCap[i][capAIdCol]);
+      const aFac = cleanId(rdDataForCap[i][capAFacCol]);
+      const dFac = cleanId(rdDataForCap[i][capDFacCol]);
+      const result = safeStr(rdDataForCap[i][capResultCol]).toLowerCase();
+      const respect = parseFloat(rdDataForCap[i][capRespectCol]) || 0;
+      if (aFac !== myFactionId || !stats[aId] || respect <= 0) continue;
+      if (targetFactionId && dFac === targetFactionId) continue;
+      const success = result.includes("hospitalized") || result.includes("attacked") || result.includes("mugged");
+      if (!success) continue;
+      chainEvents.push({
+        time: new Date(rdDataForCap[i][capTimeCol]).getTime(),
+        aId: aId
+      });
+    }
+
+    chainEvents.sort((a, b) => b.time - a.time);
+    for (let i = 0; i < chainEvents.length && chainToRemove > 0; i++) {
+      const id = chainEvents[i].aId;
+      if (stats[id] && stats[id].ch > 0) {
+        stats[id].ch--;
+        chainToRemove--;
+      }
+    }
+
+    // If historical/official totals exceed what RD can reconcile, finish the
+    // cap deterministically without allowing the faction total to exceed it.
+    if (chainToRemove > 0) {
+      const ids = Object.keys(stats).sort();
+      for (let i = ids.length - 1; i >= 0 && chainToRemove > 0; i--) {
+        const id = ids[i];
+        const take = Math.min(stats[id].ch, chainToRemove);
+        stats[id].ch -= take;
+        chainToRemove -= take;
+      }
+    }
+  }
+
+  // --- 6. OUTPUT & "LEFT FACTION" INJECTION (Now 13 Columns E through Q) ---
   const output = existingIds.map(id => {
-    let s = stats[id] || { wh: 0, wa: 0, wl: 0, wi: 0, ch: 0, cs: 0, ret: 0, res: 0, abr: 0, ws: 0 };
-    return [s.wh, s.wa, s.wl, s.wi, s.ch, s.cs, s.ret, s.res, s.abr, s.ws];
+    let s = stats[id] || initStats(id);
+    return [s.wh, s.wa, s.wl, s.wi, s.ch, s.cs, s.ret, s.res, s.abr, s.ws, s.t0, s.t1, s.t2];
   });
 
-  if (output.length > 0) payoutSheet.getRange(3, 5, output.length, 10).setValues(output);
+  if (output.length > 0) payoutSheet.getRange(3, 5, output.length, 13).setValues(output);
   
   let missingPlayers = [];
   let missingStats = [];
@@ -275,22 +437,24 @@ function runPayoutMath() {
   for (let id in stats) {
     if (!existingIds.includes(id) && id !== "" && id !== "API ERROR:") {
       missingPlayers.push([id, `${stats[id].name} (Left Faction)`]);
-      missingStats.push([stats[id].wh, stats[id].wa, stats[id].wl, stats[id].wi, stats[id].ch, stats[id].cs, stats[id].ret, stats[id].res, stats[id].abr, stats[id].ws]);
+      missingStats.push([stats[id].wh, stats[id].wa, stats[id].wl, stats[id].wi, stats[id].ch, stats[id].cs, stats[id].ret, stats[id].res, stats[id].abr, stats[id].ws, stats[id].t0, stats[id].t1, stats[id].t2]);
     }
   }
 
+  let maxCols = Math.max(17, payoutSheet.getLastColumn()); 
+
   if (missingPlayers.length > 0) {
     let targetRow = payoutSheet.getLastRow() + 1;
-    let maxCols = Math.max(15, payoutSheet.getLastColumn());
 
     payoutSheet.getRange(targetRow, 1, missingPlayers.length, 2).setValues(missingPlayers);
-    payoutSheet.getRange(targetRow, 5, missingStats.length, 10).setValues(missingStats);
-    payoutSheet.getRange(targetRow, 1, missingPlayers.length, 14).setBackground("#fce8e6").setFontStyle("italic");
+    payoutSheet.getRange(targetRow, 5, missingStats.length, 13).setValues(missingStats);
+    payoutSheet.getRange(targetRow, 1, missingPlayers.length, 17).setBackground("#fce8e6").setFontStyle("italic");
 
     if (payoutSheet.getLastRow() >= 3) {
       let r1c1Formulas = payoutSheet.getRange(3, 1, 1, maxCols).getFormulasR1C1()[0];
       for (let c = 0; c < maxCols; c++) {
-        let isRawDataCol = (c === 0 || c === 1 || (c >= 4 && c <= 13));
+        // Exclude Name, ID, and Raw Data Columns (E through Q, which are indices 4 to 16)
+        let isRawDataCol = (c === 0 || c === 1 || (c >= 4 && c <= 16));
         if (!isRawDataCol && r1c1Formulas[c] !== "") {
           let newFormulaBlock = [];
           for (let r = 0; r < missingPlayers.length; r++) newFormulaBlock.push([r1c1Formulas[c]]);
@@ -300,8 +464,65 @@ function runPayoutMath() {
     }
   }
 
+  // ==========================================
+  // MATCH DATA FORMATTING & WHOLE NUMBERS
+  // ==========================================
+  let finalLastRow = payoutSheet.getLastRow();
+
+  if (finalLastRow >= 3) {
+    payoutSheet.getRange(3, 14, finalLastRow - 2, 1).copyTo(
+      payoutSheet.getRange(3, 15, finalLastRow - 2, 3), 
+      SpreadsheetApp.CopyPasteType.PASTE_FORMAT, 
+      false
+    );
+    // Center the text and force whole numbers (no decimals)
+    payoutSheet.getRange(3, 15, finalLastRow - 2, 3)
+      .setHorizontalAlignment("center")
+      .setNumberFormat("0");
+
+    // ==========================================
+    // AUTOMATIC FORMULA REWRITER (Targets Column T and all others)
+    // ==========================================
+    let formulaRange = payoutSheet.getRange(3, 1, finalLastRow - 2, maxCols);
+    let formulas = formulaRange.getFormulas();
+    let hasChanges = false;
+    
+    for (let r = 0; r < formulas.length; r++) {
+      for (let c = 0; c < formulas[r].length; c++) {
+        let f = formulas[r][c];
+        if (f) {
+          let orig = f;
+          let rowNum = r + 3;
+          
+          let newMath = `(($O$1*O${rowNum}) + ($P$1*P${rowNum}) + ($Q$1*Q${rowNum}))`;
+          
+          f = f.replace(/\*\s*\$?J\$?1(?!\d)/gi, '');
+          f = f.replace(/\$?J\$?1(?!\d)\s*\*/gi, '');
+
+          let jRegex = new RegExp(`([^A-Z])\\$?J\\$?${rowNum}(?!\\d)`, "gi");
+          f = f.replace(jRegex, `$1${newMath}`);
+          
+          let jRegexStart = new RegExp(`^\\=\\$?J\\$?${rowNum}(?!\\d)`, "gi");
+          f = f.replace(jRegexStart, `=${newMath}`);
+
+          if (f !== orig) {
+            formulas[r][c] = f;
+            hasChanges = true;
+          }
+        }
+      }
+    }
+    
+    if (hasChanges) {
+      formulaRange.setFormulas(formulas);
+    }
+  }
+
+  // Visually disable J1 so it stops causing confusion
+  payoutSheet.getRange("J1").clearContent().setBackground("#e6e8eb");
+
   let finalMsg = targetFactionId 
-    ? "Payout calculated! Outside Hits mapped directly to Official Chain Report." 
-    : "Chain-Only Payout calculated! (Base Respect Adjusted)";
+    ? (payPostWar ? "Payout calculated! Multi-tier math updated in formulas." : "Payout calculated! Post-War hits removed & formulas updated.") 
+    : "Chain-Only Payout calculated! (Multi-tier saves mapped)";
   ss.toast(finalMsg, "Success", 5);
 }

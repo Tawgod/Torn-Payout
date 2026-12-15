@@ -1,0 +1,116 @@
+name: Deploy Apps Script
+
+on:
+  push:
+    branches:
+      - railway-db-migration
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Deployment target
+        required: true
+        default: test
+        type: choice
+        options:
+          - test
+          - production
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-test:
+    if: ${{ github.event_name == 'push' || inputs.target == 'test' }}
+    runs-on: ubuntu-latest
+    environment: test
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Run ROB warehouse contract tests
+        run: |
+          node tests/test_rob_attack_warehouse.js
+          node tests/test_rob_warehouse_proxy.js
+          node --check railway-api/server.js
+
+      - name: Install clasp
+        run: npm install -g @google/clasp
+
+      - name: Prepare Apps Script source
+        run: |
+          mkdir -p .deploy/apps-script
+          cp ./*.gs .deploy/apps-script/
+          cp appsscript.json .deploy/apps-script/
+          printf '%s' '${{ secrets.CLASPRC_JSON }}' > ~/.clasprc.json
+          cat > .deploy/apps-script/.clasp.json <<EOF
+          {"scriptId":"1k8GY6kOejRDWjJqrpF2_txw0SkeCo5ETX4aarGgqqfK_VJAoe3PCQw3d","rootDir":"."}
+          EOF
+
+      - name: Validate deployment secrets
+        run: |
+          test -s ~/.clasprc.json || { echo "Missing CLASPRC_JSON"; exit 1; }
+
+      - name: Push to Test Sheet
+        working-directory: .deploy/apps-script
+        run: clasp push --force
+
+      - name: Update Test Web Bridge deployment
+        working-directory: .deploy/apps-script
+        run: |
+          clasp update-deployment AKfycbwWMNOC3o9HA3wMoEB6L1UM7ovTqAWO2T3EPgskXRqtu8MAERiO-scIVCmO1oUTqJ9VNA --description "Torn Payout TEST Web Bridge"
+          BRIDGE_URL="https://script.google.com/macros/s/AKfycbwWMNOC3o9HA3wMoEB6L1UM7ovTqAWO2T3EPgskXRqtu8MAERiO-scIVCmO1oUTqJ9VNA/exec"
+          echo "Web bridge: $BRIDGE_URL"
+          sleep 3
+          HEALTH="$(curl -fsSL --retry 4 --retry-delay 2 "$BRIDGE_URL")"
+          echo "Health: $HEALTH"
+          echo "$HEALTH" | grep -q '"ok":true'
+          echo "$HEALTH" | grep -q '"configured":true'
+
+  deploy-production:
+    if: ${{ inputs.target == 'production' }}
+    runs-on: ubuntu-latest
+    environment: production
+    strategy:
+      matrix:
+        include:
+          - name: Ironsides
+            script_secret: APPS_SCRIPT_IRONSIDES_ID
+          - name: Resolute
+            script_secret: APPS_SCRIPT_RESOLUTE_ID
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Run ROB warehouse contract tests
+        run: |
+          node tests/test_rob_attack_warehouse.js
+          node tests/test_rob_warehouse_proxy.js
+          node --check railway-api/server.js
+
+      - name: Install clasp
+        run: npm install -g @google/clasp
+
+      - name: Prepare Apps Script source
+        env:
+          TARGET_SCRIPT_ID: ${{ secrets[matrix.script_secret] }}
+        run: |
+          mkdir -p .deploy/apps-script
+          cp ./*.gs .deploy/apps-script/
+          cp appsscript.json .deploy/apps-script/
+          printf '%s' '${{ secrets.CLASPRC_JSON }}' > ~/.clasprc.json
+          test -n "$TARGET_SCRIPT_ID" || { echo "Missing script ID for ${{ matrix.name }}"; exit 1; }
+          cat > .deploy/apps-script/.clasp.json <<EOF
+          {"scriptId":"$TARGET_SCRIPT_ID","rootDir":"."}
+          EOF
+
+      - name: Push to ${{ matrix.name }}
+        working-directory: .deploy/apps-script
+        run: clasp push --force
